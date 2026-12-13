@@ -1,47 +1,39 @@
-This is a Kotlin Multiplatform project targeting Android, iOS, Web.
+# STUVVION ERP — cliente Kotlin Multiplatform
 
-* [/iosApp](./iosApp/iosApp) contains an iOS application. Even if you’re sharing your UI with Compose Multiplatform,
-  you need this entry point for your iOS app. This is also where you should add SwiftUI code for your project.
+Frontend del ERP con la misma arquitectura que `stuvvion-corp/manager`: lógica compartida en Kotlin y una UI nativa por plataforma.
+Repositorio independiente del backend (`stuvvion-corp/stuverp`).
 
-* [/sharedLogic](./sharedLogic/src) is for the code that will be shared between app targets in the project.
-  The most important subfolder is [commonMain](./sharedLogic/src/commonMain/kotlin). If preferred, you
-  can add code to the platform-specific folders here too.
+| Módulo | Contenido |
+|---|---|
+| `sharedLogic` | Ktor + kotlinx.serialization: sesión, HTTP autenticado, contratos de `/api/v1/hr`. Targets Android, iOS (framework `SharedLogic`) y JS (librería npm `sharedLogic` con `.d.ts`). |
+| `sharedUI` | Compose Multiplatform (Android): inicio/marcación, ausencias, aprobaciones, colaboradores, estructura, nómina, ajustes. |
+| `iosApp` | Proyecto Xcode (pantalla provisional). |
+| `androidApp` | Shell Android con flavors `dev`/`qa`/`prod`. |
+| `webApp` | React + TypeScript + Vite (shadcn), consume `sharedLogic` vía `createWebSession`/`createWebGateway`. |
 
-* [/sharedUI](./sharedUI/src) is for code that will be shared across your Compose Multiplatform applications.
-  It contains several subfolders:
-  - [commonMain](./sharedUI/src/commonMain/kotlin) is for code that’s common for all targets.
-  - Other folders are for Kotlin code that will be compiled for only the platform indicated in the folder name.
-    For example, if you want to use Apple’s CoreCrypto for the iOS part of your Kotlin app,
-    the [iosMain](./sharedUI/src/iosMain/kotlin) folder would be the right place for such calls.
-    Similarly, if you want to edit the Desktop (JVM) specific part, the [jvmMain](./sharedUI/src/jvmMain/kotlin)
-    folder is the appropriate location.
+## Identidad
+El ERP **no autentica**: la persona inicia sesión con su cuenta STUVVION contra Management (`/api/v1/tenant/auth/*`, realm de clientes)
+y el cliente envía ese Bearer al backend del ERP, que lo valida por JWKS. Por eso hay dos URLs por ambiente:
 
-* [/webApp](./webApp) contains a React web application. It uses the Kotlin/JS library produced
-  by the [sharedLogic](./sharedLogic) module.
+| Variable | Qué es |
+|---|---|
+| `authBaseUrl` / `VITE_STUVVION_AUTH_BASE_URL` | Management API |
+| `apiBaseUrl` / `VITE_STUVVION_API_BASE_URL` | Backend del ERP |
 
-### Running the apps
+Android: `-Pstuvvion.<env>.authBaseUrl=… -Pstuvvion.<env>.apiBaseUrl=…` (o `~/.gradle/gradle.properties`). DEV usa `10.0.2.2:8080` (Management) y `10.0.2.2:8082` (ERP con `API_PORT=8082`).
+Web: `webApp/.env.<mode>`; el origen web debe estar en `CORS_ALLOWED_ORIGINS` de Management y del ERP.
 
-Use the run configurations provided by the run widget in your IDE's toolbar. You can also use these commands and options:
+Permisos: la UI muestra módulos según `GET /api/v1/hr/me/access` (pista de UI; el backend es la autoridad).
 
-- Android app: `./gradlew :androidApp:assembleDebug`
-- Web app:
-  1. Install [Node.js](https://nodejs.org/en/download) (which includes `npm`)
-  2. Build and run the web application:
-     ```shell
-     npm run build:shared
-     npm install
-     npm run start
-     ```
-- iOS app: open the [/iosApp](./iosApp) directory in Xcode and run it from there.
+## Comandos
+```bash
+./gradlew :sharedLogic:allTests          # pruebas de la lógica compartida
+./gradlew :androidApp:assembleDevDebug   # APK de desarrollo (requiere Android SDK)
+npm install && npm start                 # web en http://localhost:8091 (compila sharedLogic JS primero)
+npm run build                            # build web de producción
+```
 
-### Running tests
-
-Use the run button in your IDE's editor gutter, or run tests using Gradle tasks:
-
-- Android tests: `./gradlew :sharedUI:testAndroidHostTest :sharedLogic:testAndroidHostTest`
-- Web tests: `./gradlew :sharedLogic:jsTest`
-- iOS tests: `./gradlew :sharedLogic:iosSimulatorArm64Test`
-
----
-
-Learn more about [Kotlin Multiplatform](https://www.jetbrains.com/help/kotlin-multiplatform-dev/get-started.html)…
+## Pendiente
+- `iosApp` (SwiftUI): el proyecto Xcode existe con una pantalla provisional; `sharedLogic` ya exporta `createIosSession(authBaseUrl, apiBaseUrl, env)` e `IosApiGateway`, falta la app.
+- Pantallas de reclutamiento, desempeño, desvinculación, contratos/firma y documentos del expediente (los contratos existen en el backend).
+- Dominio público del ERP para `.env.production` (no definido aún en `stuvvion-infra`).
