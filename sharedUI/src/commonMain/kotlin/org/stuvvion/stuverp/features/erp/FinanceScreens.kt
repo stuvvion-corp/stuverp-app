@@ -1,0 +1,186 @@
+package org.stuvvion.stuverp.features.erp
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import kotlin.time.Clock
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.todayIn
+import org.stuvvion.stuverp.di.AppContainer
+import org.stuvvion.stuverp.ui.GlassCard
+import org.stuvvion.stuverp.ui.GlassPill
+import org.stuvvion.stuverp.ui.GlassRow
+import org.stuvvion.stuverp.ui.InfoRow
+import org.stuvvion.stuverp.ui.Loader
+import org.stuvvion.stuverp.ui.Screen
+import org.stuvvion.stuverp.ui.SectionTitle
+import org.stuvvion.stuverp.ui.StateBox
+import org.stuvvion.stuverp.ui.StatusChip
+import org.stuvvion.stuverp.ui.day
+import org.stuvvion.stuverp.ui.money
+import org.stuvvion.stuverp.ui.rememberLoader
+
+private enum class Section(val title: String, val permission: String) {
+    Summary("Resumen", ErpPermission.GL_READ), Receivables("Cobrar", ErpPermission.AR_READ), Payables("Pagar", ErpPermission.PUR_READ),
+    Inventory("Inventario", ErpPermission.INV_READ), Assets("Activos", ErpPermission.FA_READ), Budgets("Presupuestos", ErpPermission.BUD_READ),
+    Bank("Bancos", ErpPermission.BANK_READ),
+}
+
+/** ¿La persona tiene algún permiso de lectura del ERP financiero? Decide si se muestra el módulo "Finanzas". */
+fun ErpAccess.canSeeFinance(): Boolean = Section.entries.any { can(it.permission) }
+
+/** Finanzas y logística: lectura de los módulos del ERP según permisos efectivos. Las operaciones (aprobar, pagar, cobrar) se hacen con ErpApi. */
+@Composable
+fun FinanceScreen(container: AppContainer, access: ErpAccess) {
+    val erp = container.erp
+    val sections = Section.entries.filter { access.can(it.permission) }
+    var current by remember { mutableStateOf(sections.firstOrNull()) }
+    val today = remember { Clock.System.todayIn(TimeZone.currentSystemDefault()) }
+    Screen("Finanzas", "Datos del ERP según tus permisos") {
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            sections.forEach { s -> GlassPill(selected = s == current, onClick = { current = s }) { Text(s.title) } }
+        }
+        when (current) {
+            Section.Summary -> SummarySection(erp, today.toString(), access.can(ErpPermission.BUD_READ))
+            Section.Receivables -> AgingSection(rememberLoader(today) { erp.receivablesAging(today.toString()) }, "Cartera por cobrar (antigüedad)")
+            Section.Payables -> AgingSection(rememberLoader(today) { erp.payablesAging(today.toString()) }, "Cuentas por pagar (antigüedad)")
+            Section.Inventory -> InventorySection(erp)
+            Section.Assets -> AssetsSection(erp)
+            Section.Budgets -> BudgetsSection(erp, today.month.number)
+            Section.Bank -> BankSection(erp, today.toString())
+            null -> Text("Sin permisos para módulos financieros")
+        }
+    }
+}
+
+@Composable
+private fun <T> Load(loader: Loader<T>, empty: (T) -> Boolean = { false }, content: @Composable (T) -> Unit) {
+    val d = loader.data
+    StateBox(loader.loading, loader.error, empty = d != null && empty(d), onRetry = { loader.reload() }) { if (d != null) content(d) }
+}
+
+@Composable
+private fun SummarySection(erp: ErpApi, today: String, showCash: Boolean) {
+    val from = today.take(4) + "-01-01"
+    val kpis = rememberLoader(today) { erp.financialKpis(from, today) }
+    Load(kpis) { k ->
+        GlassCard(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                SectionTitle("Resultados del año")
+                InfoRow("Ingresos", money(k.revenue)); InfoRow("Costo de ventas", money(k.costOfSales)); InfoRow("Gastos operativos", money(k.operatingExpenses))
+                InfoRow("Utilidad bruta", money(k.grossProfit)); InfoRow("Utilidad neta", money(k.netIncome))
+                k.grossMargin?.let { InfoRow("Margen bruto", pct(it)) }; k.netMargin?.let { InfoRow("Margen neto", pct(it)) }
+                SectionTitle("Posición")
+                InfoRow("Caja y bancos", money(k.cash)); InfoRow("Por cobrar", money(k.receivables)); InfoRow("Inventario", money(k.inventory))
+                InfoRow("Capital de trabajo", money(k.workingCapital)); k.currentRatio?.let { InfoRow("Liquidez corriente", it) }
+                if (!k.balanced) Text("El mayor no cuadra: revisa asientos", color = MaterialTheme.colorScheme.error)
+            }
+        }
+    }
+    if (showCash) {
+        val cash = rememberLoader(today) { erp.cashFlow(today.take(7), 6) }
+        SectionTitle("Flujo de caja proyectado")
+        Load(cash) { c ->
+            GlassCard(Modifier.fillMaxWidth()) {
+                c.months.forEach { m -> GlassRow(m.month, "Entradas ${money(m.inflows)} · Salidas ${money(m.outflows)}", trailing = { Text(money(m.closing)) }) }
+            }
+            Text(c.disclaimer, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+private fun pct(ratio: String): String = ratio.toDoubleOrNull()?.let { "${kotlin.math.round(it * 10000) / 100}%" } ?: ratio
+
+@Composable
+private fun AgingSection(loader: Loader<List<AgingRow>>, title: String) {
+    SectionTitle(title)
+    Load(loader, empty = { it.isEmpty() }) { rows ->
+        GlassCard(Modifier.fillMaxWidth()) {
+            rows.forEach { r ->
+                GlassRow(r.party, "Vigente ${money(r.current)} · 1-30 ${money(r.d1to30)} · 31-60 ${money(r.d31to60)} · 61-90 ${money(r.d61to90)} · +90 ${money(r.over90)}", trailing = { Text(money(r.total)) })
+            }
+        }
+    }
+}
+
+@Composable
+private fun InventorySection(erp: ErpApi) {
+    val valuation = rememberLoader(Unit) { erp.valuation() }
+    val low = rememberLoader(Unit) { erp.lowStock() }
+    val items = rememberLoader(Unit) { erp.items() }
+    val name = { id: String -> items.data?.firstOrNull { it.id == id }?.name ?: id.take(8) }
+    Load(valuation) { v -> GlassCard(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp)) { InfoRow("Valor del inventario", money(v.total)); InfoRow("Líneas de stock", v.lines.size.toString()) } } }
+    SectionTitle("Bajo mínimo")
+    Load(low, empty = { it.isEmpty() }) { rows ->
+        GlassCard(Modifier.fillMaxWidth()) { rows.forEach { r -> GlassRow(name(r.itemId), "Existencia ${r.quantity}", trailing = { StatusChip("LOW", "Reponer") }) } }
+    }
+}
+
+@Composable
+private fun AssetsSection(erp: ErpApi) {
+    val assets = rememberLoader(Unit) { erp.fixedAssets() }
+    Load(assets, empty = { it.isEmpty() }) { rows ->
+        GlassCard(Modifier.fillMaxWidth()) {
+            rows.forEach { a -> GlassRow("${a.code} · ${a.name}", "Costo ${money(a.cost)} · Depreciado ${money(a.accumulated)} · En servicio ${day(a.inServiceDate)}", trailing = { Text(money(a.bookValue)) }) }
+        }
+    }
+}
+
+@Composable
+private fun BudgetsSection(erp: ErpApi, month: Int) {
+    val budgets = rememberLoader(Unit) { erp.budgets() }
+    var selected by remember { mutableStateOf<Budget?>(null) }
+    Load(budgets, empty = { it.isEmpty() }) { rows ->
+        GlassCard(Modifier.fillMaxWidth()) {
+            rows.forEach { b -> GlassRow("${b.name} (${b.year})", null, trailing = { StatusChip(b.status) }, onClick = { selected = b }) }
+        }
+    }
+    selected?.let { b ->
+        val exec = rememberLoader(b.id) { erp.budgetExecution(b.id, month) }
+        SectionTitle("Ejecución a mes $month")
+        Load(exec) { e ->
+            GlassCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp)) {
+                    InfoRow("Ingresos (real / presupuesto)", "${money(e.actualRevenue)} / ${money(e.budgetRevenue)}")
+                    InfoRow("Gastos (real / presupuesto)", "${money(e.actualExpense)} / ${money(e.budgetExpense)}")
+                }
+                e.rows.forEach { r -> GlassRow("${r.code} ${r.name}", "Presupuesto ${money(r.budget)} · Real ${money(r.actual)}", trailing = { StatusChip(if (r.favorable) "OK" else "OVER", if (r.favorable) "Favorable" else "Desvío") }) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BankSection(erp: ErpApi, today: String) {
+    val accounts = rememberLoader(Unit) { erp.bankAccounts() }
+    var selected by remember { mutableStateOf<BankAccount?>(null) }
+    Load(accounts, empty = { it.isEmpty() }) { rows ->
+        GlassCard(Modifier.fillMaxWidth()) { rows.forEach { a -> GlassRow(a.name, "${a.bankName} ••${a.numberLast4}", onClick = { selected = a }) } }
+    }
+    selected?.let { a ->
+        val rec = rememberLoader(a.id) { erp.reconciliation(a.id, today) }
+        SectionTitle("Conciliación al $today")
+        Load(rec) { r ->
+            GlassCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp)) {
+                    InfoRow("Saldo banco", money(r.bankBalance)); InfoRow("Saldo libros", money(r.bookBalance))
+                    InfoRow("Partidas banco sin conciliar", r.unmatchedBank.size.toString()); InfoRow("Partidas libro sin conciliar", r.unmatchedBook.size.toString())
+                    StatusChip(if (r.reconciled) "OK" else "OVER", if (r.reconciled) "Conciliado" else "Con diferencias")
+                }
+            }
+        }
+    }
+}

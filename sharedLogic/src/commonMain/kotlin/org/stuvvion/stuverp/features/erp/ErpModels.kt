@@ -1,0 +1,96 @@
+package org.stuvvion.stuverp.features.erp
+
+import kotlinx.serialization.Serializable
+
+/*
+ * Contratos del ERP financiero y logístico del backend stuverp:
+ * /api/v1/{gl,bank,inventory,purchasing,receivables,fixed-assets,budgets,tax,analytics,erp/access}.
+ * Montos y cantidades como String (BigDecimal en el backend; el parser lenient acepta número o texto). Fechas ISO-8601 (AAAA-MM-DD).
+ * Los enums llegan como String para que un valor nuevo del backend no rompa el cliente.
+ */
+
+object ErpPermission {
+    const val GL_READ = "GL_READ"; const val GL_WRITE = "GL_WRITE"; const val GL_CLOSE = "GL_CLOSE"
+    const val BANK_READ = "BANK_READ"; const val BANK_WRITE = "BANK_WRITE"
+    const val INV_READ = "INV_READ"; const val INV_WRITE = "INV_WRITE"
+    const val PUR_READ = "PUR_READ"; const val PUR_WRITE = "PUR_WRITE"; const val PUR_APPROVE = "PUR_APPROVE"; const val PUR_RECEIVE = "PUR_RECEIVE"; const val PUR_PAY = "PUR_PAY"
+    const val AR_READ = "AR_READ"; const val AR_WRITE = "AR_WRITE"; const val AR_COLLECT = "AR_COLLECT"
+    const val FA_READ = "FA_READ"; const val FA_WRITE = "FA_WRITE"; const val FA_DEPRECIATE = "FA_DEPRECIATE"
+    const val BUD_READ = "BUD_READ"; const val BUD_WRITE = "BUD_WRITE"; const val BUD_APPROVE = "BUD_APPROVE"
+    const val ACCESS_ADMIN = "ACCESS_ADMIN"
+}
+
+/** `GET /api/v1/erp/access/me`: permisos ERP efectivos. Pista de UI; el backend vuelve a validar cada operación. */
+@Serializable data class ErpAccess(val userId: String, val tenantId: String, val owner: Boolean = false, val roles: List<String> = emptyList(), val permissions: List<String> = emptyList()) {
+    fun can(permission: String): Boolean = owner || permission in permissions
+}
+
+@Serializable data class ErpGrant(val userId: String, val role: String, val grantedBy: String? = null)
+
+// ---- Contabilidad ------------------------------------------------------------------------------
+@Serializable data class GlAccount(val id: String, val code: String, val name: String, val type: String, val level: Int = 0, val postable: Boolean = true, val active: Boolean = true)
+@Serializable data class TrialBalanceRow(val code: String, val name: String, val type: String, val debit: String, val credit: String, val balance: String)
+@Serializable data class TrialBalance(val from: String? = null, val to: String, val rows: List<TrialBalanceRow> = emptyList(), val totalDebit: String, val totalCredit: String, val balanced: Boolean = false)
+@Serializable data class BalanceSheet(val date: String, val assets: String, val liabilities: String, val equity: String, val currentResult: String, val balanced: Boolean = false)
+@Serializable data class IncomeStatement(val from: String, val to: String, val revenue: String, val expenses: String, val netIncome: String)
+
+@Serializable data class FinancialKpis(
+    val from: String, val to: String, val revenue: String, val costOfSales: String, val operatingExpenses: String, val grossProfit: String, val netIncome: String,
+    val grossMargin: String? = null, val netMargin: String? = null, val cash: String, val receivables: String, val inventory: String,
+    val currentAssets: String, val currentLiabilities: String, val workingCapital: String,
+    val currentRatio: String? = null, val quickRatio: String? = null, val debtRatio: String? = null, val inventoryTurnover: String? = null, val balanced: Boolean = false,
+)
+
+// ---- Bancos ------------------------------------------------------------------------------------
+@Serializable data class BankAccount(val id: String, val name: String, val bankName: String, val numberLast4: String, val currency: String = "USD", val openingBalance: String, val openingDate: String, val active: Boolean = true)
+@Serializable data class StatementLine(val id: String, val date: String, val description: String, val reference: String? = null, val amount: String, val status: String)
+@Serializable data class BookLine(val glLineId: String, val entryId: String, val number: Long, val date: String, val description: String, val amount: String)
+@Serializable data class Reconciliation(val asOf: String, val bankBalance: String, val bookBalance: String, val unmatchedBank: List<StatementLine> = emptyList(), val unmatchedBook: List<BookLine> = emptyList(), val difference: String, val reconciled: Boolean = false)
+
+// ---- Inventario --------------------------------------------------------------------------------
+@Serializable data class Warehouse(val id: String, val code: String, val name: String, val active: Boolean = true)
+@Serializable data class InvItem(val id: String, val sku: String, val name: String, val unit: String, val minStock: String, val active: Boolean = true)
+@Serializable data class StockRow(val itemId: String, val warehouseId: String, val quantity: String, val avgCost: String, val value: String)
+@Serializable data class Valuation(val lines: List<StockRow> = emptyList(), val total: String)
+
+// ---- Compras -----------------------------------------------------------------------------------
+@Serializable data class Supplier(val id: String, val ruc: String, val name: String, val email: String? = null, val paymentDays: Int = 30, val active: Boolean = true)
+@Serializable data class PoLine(val lineNo: Int, val itemId: String, val quantity: String, val unitCost: String, val receivedQty: String, val pending: String = "0")
+@Serializable data class PurchaseOrder(val id: String, val number: Long, val supplierId: String, val date: String, val status: String, val createdBy: String, val approvedBy: String? = null, val lines: List<PoLine> = emptyList(), val total: String = "0")
+@Serializable data class SupplierBill(val id: String, val supplierId: String, val orderId: String? = null, val number: String, val billDate: String, val dueDate: String, val subtotal: String, val tax: String, val paid: String, val total: String, val outstanding: String, val status: String)
+@Serializable data class AgingRow(val current: String, val d1to30: String, val d31to60: String, val d61to90: String, val over90: String, val total: String, val supplierId: String? = null, val supplier: String? = null, val customerId: String? = null, val customer: String? = null) {
+    val party: String get() = supplier ?: customer ?: ""
+}
+
+// ---- Ventas y cuentas por cobrar ---------------------------------------------------------------
+@Serializable data class Customer(val id: String, val idType: String, val identification: String, val name: String, val email: String? = null, val creditDays: Int = 0, val creditLimit: String = "0", val active: Boolean = true)
+@Serializable data class SalesInvoice(val id: String, val customerId: String, val number: String, val issueDate: String, val dueDate: String, val subtotal: String, val tax: String, val paid: String, val total: String, val outstanding: String, val status: String, val source: String = "MANUAL", val sourceRef: String? = null)
+
+// ---- Activos fijos -----------------------------------------------------------------------------
+@Serializable data class FixedAsset(val id: String, val code: String, val name: String, val assetAccount: String, val inServiceDate: String, val cost: String, val residualValue: String, val lifeMonths: Int, val accumulated: String, val bookValue: String, val status: String)
+@Serializable data class DepreciationRun(val period: String, val assetsDepreciated: Int, val alreadyDone: Int = 0, val total: String)
+
+// ---- Presupuestos y flujo de caja --------------------------------------------------------------
+@Serializable data class Budget(val id: String, val name: String, val year: Int, val status: String, val createdBy: String, val approvedBy: String? = null)
+@Serializable data class BudgetLine(val accountCode: String, val month: Int, val amount: String)
+@Serializable data class ExecutionRow(val code: String, val name: String, val type: String, val budget: String, val actual: String, val variance: String, val executionPct: String? = null, val favorable: Boolean = true)
+@Serializable data class BudgetExecution(val budgetId: String, val year: Int, val throughMonth: Int, val rows: List<ExecutionRow> = emptyList(), val budgetRevenue: String, val actualRevenue: String, val budgetExpense: String, val actualExpense: String)
+@Serializable data class CashFlowMonth(val month: String, val opening: String, val inflows: String, val outflows: String, val closing: String)
+@Serializable data class CashFlowProjection(val openingCash: String, val months: List<CashFlowMonth> = emptyList(), val overdueReceivables: String, val overduePayables: String, val disclaimer: String = "")
+
+// ---- Impuestos ---------------------------------------------------------------------------------
+@Serializable data class VatSummary(
+    val year: Int, val month: Int, val salesBase: String, val vatCollected: String, val vatOnPurchases: String, val previousTaxCredit: String,
+    val vatWithheldByCustomers: String, val vatPayable: String, val taxCreditForNextMonth: String, val balanced: Boolean = false, val disclaimer: String = "",
+)
+
+// ---- Solicitudes -------------------------------------------------------------------------------
+@Serializable data class BudgetLineBody(val accountCode: String, val month: Int, val amount: String)
+@Serializable data class BudgetBody(val name: String, val year: Int, val lines: List<BudgetLineBody>)
+@Serializable data class SupplierBody(val ruc: String, val name: String, val email: String? = null, val paymentDays: Int = 30)
+@Serializable data class PoLineBody(val itemId: String, val quantity: String, val unitCost: String)
+@Serializable data class PurchaseOrderBody(val supplierId: String, val date: String, val lines: List<PoLineBody>)
+@Serializable data class BillBody(val supplierId: String, val orderId: String? = null, val number: String, val billDate: String, val subtotal: String, val tax: String, val expenseAccountCode: String? = null)
+@Serializable data class PaymentBody(val amount: String, val date: String, val bankAccountCode: String? = null, val reference: String? = null)
+@Serializable data class CustomerBody(val idType: String, val identification: String, val name: String, val email: String? = null, val creditDays: Int = 0, val creditLimit: String = "0")
+@Serializable data class SalesInvoiceBody(val customerId: String, val number: String, val issueDate: String, val subtotal: String, val tax: String, val source: String = "MANUAL", val sourceRef: String? = null, val revenueAccountCode: String? = null)

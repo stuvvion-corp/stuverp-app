@@ -34,6 +34,9 @@ class AppContainer(
     /** RR. HH. */
     val hr: HrApi by lazy { HrApi(apiClient) }
 
+    /** ERP financiero y logístico: contabilidad, bancos, inventario, compras, ventas, activos, presupuestos, impuestos. */
+    val erp: org.stuvvion.stuverp.features.erp.ErpApi by lazy { org.stuvvion.stuverp.features.erp.ErpApi(apiClient) }
+
     /** Full sign-out: revokes the Management session and deletes local credentials. */
     suspend fun signOut() {
         session.signOut()
