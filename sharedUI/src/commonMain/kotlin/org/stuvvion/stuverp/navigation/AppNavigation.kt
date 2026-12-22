@@ -23,6 +23,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.stuvvion.stuverp.core.auth.SessionUser
 import org.stuvvion.stuverp.di.AppContainer
+import org.stuvvion.stuverp.features.erp.FinanceScreen
+import org.stuvvion.stuverp.features.erp.canSeeFinance
 import org.stuvvion.stuverp.features.hr.ApprovalsScreen
 import org.stuvvion.stuverp.features.hr.EmployeesScreen
 import org.stuvvion.stuverp.features.hr.HomeScreen
@@ -40,7 +42,7 @@ import org.stuvvion.stuverp.ui.rememberLoader
 
 enum class Route(val title: String, val glyph: String) {
     Home("Inicio", "▦"), Leave("Ausencias", "◔"), Approvals("Aprobaciones", "✓"),
-    Employees("Colaboradores", "☺"), Org("Estructura", "◍"), Payroll("Nómina", "▤"), Settings("Ajustes", "⚙"),
+    Employees("Colaboradores", "☺"), Org("Estructura", "◍"), Payroll("Nómina", "▤"), Finance("Finanzas", "$"), Settings("Ajustes", "⚙"),
 }
 
 private val PRIMARY = listOf(Route.Home, Route.Leave, Route.Employees)
@@ -62,12 +64,15 @@ fun AppNavigation(user: SessionUser, container: AppContainer, appearance: String
         return
     }
     val perms = remember(access.data) { Perms(access.data) }
+    // Acceso ERP (contabilidad, compras, ventas, inventario...). Si falla o no hay roles, el módulo "Finanzas" no se muestra.
+    val erpAccess = rememberLoader(user.userId) { container.erp.myAccess() }.data
     fun allowed(r: Route) = when (r) {
         Route.Home, Route.Leave, Route.Settings -> true
         Route.Approvals -> perms.leaveApprove
         Route.Employees -> perms.employees
         Route.Org -> perms.org
         Route.Payroll -> perms.payroll
+        Route.Finance -> erpAccess?.canSeeFinance() == true
     }
     val secondary = Route.entries.filter { it !in PRIMARY && allowed(it) }
     var route by remember { mutableStateOf<Route?>(Route.Home) } // null = pantalla "Más"
@@ -91,6 +96,7 @@ fun AppNavigation(user: SessionUser, container: AppContainer, appearance: String
                     Route.Employees -> EmployeesScreen(container, perms)
                     Route.Org -> OrgScreen(container, perms)
                     Route.Payroll -> PayrollScreen(container, perms)
+                    Route.Finance -> erpAccess?.let { FinanceScreen(container, it) }
                     Route.Settings -> SettingsScreen(user, access.data!!, appearance, onAppearance, onSignOut)
                 }
             }
