@@ -26,7 +26,7 @@ import org.stuvvion.stuverp.navigation.AppNavigation
 import org.stuvvion.stuverp.ui.AmbientBackground
 import org.stuvvion.stuverp.ui.GlassTheme
 
-/** UI Compose (Android) del ERP. Sesión y contratos viven en sharedLogic; la identidad la emite Management. */
+/** UI Compose (Android, iOS, macOS y Windows) del ERP. Sesión y contratos viven en sharedLogic; la identidad la emite Management. */
 @Composable
 fun App(container: AppContainer) {
     val session = container.session

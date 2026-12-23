@@ -28,6 +28,7 @@ import kotlinx.datetime.todayIn
 import org.stuvvion.stuverp.core.auth.SessionUser
 import org.stuvvion.stuverp.core.http.ApiResult
 import org.stuvvion.stuverp.di.AppContainer
+import org.stuvvion.stuverp.ui.CardColumns
 import org.stuvvion.stuverp.ui.ConfirmDialog
 import org.stuvvion.stuverp.ui.FormDialog
 import org.stuvvion.stuverp.ui.GlassCard
@@ -72,58 +73,60 @@ fun HomeScreen(container: AppContainer, user: SessionUser) {
     }
 
     Screen("Hola", user.username) {
-        GlassCard(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SectionTitle("Marcación")
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(enabled = !punching, onClick = { punch("IN") }) { Text("Entrada") }
-                    OutlinedButton(enabled = !punching, onClick = { punch("OUT") }) { Text("Salida") }
-                }
-                punchMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-            }
-        }
-        GlassCard(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                SectionTitle("Vacaciones")
-                StateBox(balance.loading, balance.error, onRetry = { balance.reload() }) {
-                    balance.data?.let { b ->
-                        InfoRow("Disponibles", "${b.available} días")
-                        InfoRow("Pendientes de aprobación", "${b.pending} días")
-                        InfoRow("Tomados", "${b.taken} días")
-                        InfoRow("Próxima acreditación", "${day(b.nextAccrualOn)}${b.nextAccrualDays?.let { " (+$it)" } ?: ""}")
+        CardColumns {
+            GlassCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SectionTitle("Marcación")
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(enabled = !punching, onClick = { punch("IN") }) { Text("Entrada") }
+                        OutlinedButton(enabled = !punching, onClick = { punch("OUT") }) { Text("Salida") }
                     }
+                    punchMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                 }
             }
-        }
-        GlassCard(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                SectionTitle("Asistencia (7 días)")
-                StateBox(daily.loading, daily.error, empty = daily.data?.isEmpty() == true, onRetry = { daily.reload() }) {
-                    daily.data.orEmpty().sortedByDescending { it.date }.forEach { d ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Column {
-                                Text(day(d.date), style = MaterialTheme.typography.bodyMedium)
-                                Text(
-                                    buildString {
-                                        append(hours(d.workedMinutes))
-                                        if (d.lateMinutes > 0) append(" · atraso ${d.lateMinutes} min")
-                                        d.holiday?.let { append(" · $it") }
-                                    },
-                                    style = MaterialTheme.typography.bodySmall,
-                                )
-                            }
-                            StatusChip(d.status)
+            GlassCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    SectionTitle("Vacaciones")
+                    StateBox(balance.loading, balance.error, onRetry = { balance.reload() }) {
+                        balance.data?.let { b ->
+                            InfoRow("Disponibles", "${b.available} días")
+                            InfoRow("Pendientes de aprobación", "${b.pending} días")
+                            InfoRow("Tomados", "${b.taken} días")
+                            InfoRow("Próxima acreditación", "${day(b.nextAccrualOn)}${b.nextAccrualDays?.let { " (+$it)" } ?: ""}")
                         }
                     }
                 }
             }
-        }
-        GlassCard(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                SectionTitle("Roles de pago")
-                StateBox(payslips.loading, payslips.error, empty = payslips.data?.isEmpty() == true, emptyText = "Aún no tienes roles aprobados", onRetry = { payslips.reload() }) {
-                    payslips.data.orEmpty().sortedByDescending { it.period }.take(6).forEach { p ->
-                        InfoRow(p.period.take(7), "Neto ${money(p.line.net)}")
+            GlassCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    SectionTitle("Asistencia (7 días)")
+                    StateBox(daily.loading, daily.error, empty = daily.data?.isEmpty() == true, onRetry = { daily.reload() }) {
+                        daily.data.orEmpty().sortedByDescending { it.date }.forEach { d ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Column {
+                                    Text(day(d.date), style = MaterialTheme.typography.bodyMedium)
+                                    Text(
+                                        buildString {
+                                            append(hours(d.workedMinutes))
+                                            if (d.lateMinutes > 0) append(" · atraso ${d.lateMinutes} min")
+                                            d.holiday?.let { append(" · $it") }
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                    )
+                                }
+                                StatusChip(d.status)
+                            }
+                        }
+                    }
+                }
+            }
+            GlassCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    SectionTitle("Roles de pago")
+                    StateBox(payslips.loading, payslips.error, empty = payslips.data?.isEmpty() == true, emptyText = "Aún no tienes roles aprobados", onRetry = { payslips.reload() }) {
+                        payslips.data.orEmpty().sortedByDescending { it.period }.take(6).forEach { p ->
+                            InfoRow(p.period.take(7), "Neto ${money(p.line.net)}")
+                        }
                     }
                 }
             }

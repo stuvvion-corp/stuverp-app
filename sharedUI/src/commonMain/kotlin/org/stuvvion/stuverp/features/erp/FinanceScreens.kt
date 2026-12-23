@@ -21,6 +21,7 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.number
 import kotlinx.datetime.todayIn
 import org.stuvvion.stuverp.di.AppContainer
+import org.stuvvion.stuverp.ui.CardColumns
 import org.stuvvion.stuverp.ui.GlassCard
 import org.stuvvion.stuverp.ui.GlassPill
 import org.stuvvion.stuverp.ui.GlassRow
@@ -52,7 +53,7 @@ fun FinanceScreen(container: AppContainer, access: ErpAccess) {
     val today = remember { Clock.System.todayIn(TimeZone.currentSystemDefault()) }
     Screen("Finanzas", "Datos del ERP según tus permisos") {
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            sections.forEach { s -> GlassPill(selected = s == current, onClick = { current = s }) { Text(s.title) } }
+            sections.forEach { s -> GlassPill(selected = s == current, onClick = { current = s }) { Text(s.title, Modifier.padding(horizontal = 12.dp, vertical = 8.dp), style = MaterialTheme.typography.labelLarge) } }
         }
         when (current) {
             Section.Summary -> SummarySection(erp, today.toString(), access.can(ErpPermission.BUD_READ))
@@ -78,16 +79,22 @@ private fun SummarySection(erp: ErpApi, today: String, showCash: Boolean) {
     val from = today.take(4) + "-01-01"
     val kpis = rememberLoader(today) { erp.financialKpis(from, today) }
     Load(kpis) { k ->
-        GlassCard(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                SectionTitle("Resultados del año")
-                InfoRow("Ingresos", money(k.revenue)); InfoRow("Costo de ventas", money(k.costOfSales)); InfoRow("Gastos operativos", money(k.operatingExpenses))
-                InfoRow("Utilidad bruta", money(k.grossProfit)); InfoRow("Utilidad neta", money(k.netIncome))
-                k.grossMargin?.let { InfoRow("Margen bruto", pct(it)) }; k.netMargin?.let { InfoRow("Margen neto", pct(it)) }
-                SectionTitle("Posición")
-                InfoRow("Caja y bancos", money(k.cash)); InfoRow("Por cobrar", money(k.receivables)); InfoRow("Inventario", money(k.inventory))
-                InfoRow("Capital de trabajo", money(k.workingCapital)); k.currentRatio?.let { InfoRow("Liquidez corriente", it) }
-                if (!k.balanced) Text("El mayor no cuadra: revisa asientos", color = MaterialTheme.colorScheme.error)
+        CardColumns {
+            GlassCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    SectionTitle("Resultados del año")
+                    InfoRow("Ingresos", money(k.revenue)); InfoRow("Costo de ventas", money(k.costOfSales)); InfoRow("Gastos operativos", money(k.operatingExpenses))
+                    InfoRow("Utilidad bruta", money(k.grossProfit)); InfoRow("Utilidad neta", money(k.netIncome))
+                    k.grossMargin?.let { InfoRow("Margen bruto", pct(it)) }; k.netMargin?.let { InfoRow("Margen neto", pct(it)) }
+                }
+            }
+            GlassCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    SectionTitle("Posición")
+                    InfoRow("Caja y bancos", money(k.cash)); InfoRow("Por cobrar", money(k.receivables)); InfoRow("Inventario", money(k.inventory))
+                    InfoRow("Capital de trabajo", money(k.workingCapital)); k.currentRatio?.let { InfoRow("Liquidez corriente", it) }
+                    if (!k.balanced) Text("El mayor no cuadra: revisa asientos", color = MaterialTheme.colorScheme.error)
+                }
             }
         }
     }
