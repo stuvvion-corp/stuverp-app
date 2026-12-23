@@ -35,27 +35,36 @@ import org.stuvvion.stuverp.ui.day
 import org.stuvvion.stuverp.ui.money
 import org.stuvvion.stuverp.ui.rememberLoader
 
-private enum class Section(val title: String, val permission: String) {
+private enum class Section(val title: String, vararg val anyOf: String) {
+    Today("Hoy", ErpPermission.GL_READ, ErpPermission.AR_READ, ErpPermission.PUR_READ, ErpPermission.INV_READ, ErpPermission.MFG_READ, ErpPermission.WF_READ),
+    Decisions("Aprobar", ErpPermission.WF_READ), Orders("Pedidos", ErpPermission.AR_READ, ErpPermission.INV_READ), Purchases("Compras", ErpPermission.PUR_READ),
+    Production("Producción", ErpPermission.MFG_READ), Documents("Documentos", ErpPermission.AR_READ, ErpPermission.PUR_READ),
     Summary("Resumen", ErpPermission.GL_READ), Receivables("Cobrar", ErpPermission.AR_READ), Payables("Pagar", ErpPermission.PUR_READ),
     Inventory("Inventario", ErpPermission.INV_READ), Assets("Activos", ErpPermission.FA_READ), Budgets("Presupuestos", ErpPermission.BUD_READ),
     Bank("Bancos", ErpPermission.BANK_READ),
 }
 
 /** ¿La persona tiene algún permiso de lectura del ERP financiero? Decide si se muestra el módulo "Finanzas". */
-fun ErpAccess.canSeeFinance(): Boolean = Section.entries.any { can(it.permission) }
+fun ErpAccess.canSeeFinance(): Boolean = Section.entries.any { s -> s.anyOf.any(::can) }
 
-/** Finanzas y logística: lectura de los módulos del ERP según permisos efectivos. Las operaciones (aprobar, pagar, cobrar) se hacen con ErpApi. */
+/** Módulos del ERP según permisos efectivos. El backend vuelve a validar cada operación. */
 @Composable
 fun FinanceScreen(container: AppContainer, access: ErpAccess) {
     val erp = container.erp
-    val sections = Section.entries.filter { access.can(it.permission) }
+    val sections = Section.entries.filter { s -> s.anyOf.any(access::can) }
     var current by remember { mutableStateOf(sections.firstOrNull()) }
     val today = remember { Clock.System.todayIn(TimeZone.currentSystemDefault()) }
-    Screen("Finanzas", "Datos del ERP según tus permisos") {
+    Screen("Gestión", "Datos del ERP según tus permisos") {
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             sections.forEach { s -> GlassPill(selected = s == current, onClick = { current = s }) { Text(s.title, Modifier.padding(horizontal = 12.dp, vertical = 8.dp), style = MaterialTheme.typography.labelLarge) } }
         }
         when (current) {
+            Section.Today -> TodaySection(erp)
+            Section.Decisions -> DecisionsSection(erp)
+            Section.Orders -> OrdersSection(erp, access, today)
+            Section.Purchases -> PurchasesSection(erp, access, today)
+            Section.Production -> ProductionSection(erp, access, today)
+            Section.Documents -> DocumentsSection(erp, access)
             Section.Summary -> SummarySection(erp, today.toString(), access.can(ErpPermission.BUD_READ))
             Section.Receivables -> AgingSection(rememberLoader(today) { erp.receivablesAging(today.toString()) }, "Cartera por cobrar (antigüedad)")
             Section.Payables -> AgingSection(rememberLoader(today) { erp.payablesAging(today.toString()) }, "Cuentas por pagar (antigüedad)")
@@ -69,7 +78,7 @@ fun FinanceScreen(container: AppContainer, access: ErpAccess) {
 }
 
 @Composable
-private fun <T> Load(loader: Loader<T>, empty: (T) -> Boolean = { false }, content: @Composable (T) -> Unit) {
+internal fun <T> Load(loader: Loader<T>, empty: (T) -> Boolean = { false }, content: @Composable (T) -> Unit) {
     val d = loader.data
     StateBox(loader.loading, loader.error, empty = d != null && empty(d), onRetry = { loader.reload() }) { if (d != null) content(d) }
 }
@@ -128,12 +137,10 @@ private fun AgingSection(loader: Loader<List<AgingRow>>, title: String) {
 private fun InventorySection(erp: ErpApi) {
     val valuation = rememberLoader(Unit) { erp.valuation() }
     val low = rememberLoader(Unit) { erp.lowStock() }
-    val items = rememberLoader(Unit) { erp.items() }
-    val name = { id: String -> items.data?.firstOrNull { it.id == id }?.name ?: id.take(8) }
-    Load(valuation) { v -> GlassCard(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp)) { InfoRow("Valor del inventario", money(v.total)); InfoRow("Líneas de stock", v.lines.size.toString()) } } }
+    Load(valuation) { v -> GlassCard(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp)) { InfoRow("Valor del inventario", money(v.totalValue)); InfoRow("Líneas de stock", v.lines.size.toString()) } } }
     SectionTitle("Bajo mínimo")
     Load(low, empty = { it.isEmpty() }) { rows ->
-        GlassCard(Modifier.fillMaxWidth()) { rows.forEach { r -> GlassRow(name(r.itemId), "Existencia ${r.quantity}", trailing = { StatusChip("LOW", "Reponer") }) } }
+        GlassCard(Modifier.fillMaxWidth()) { rows.forEach { r -> GlassRow("${r.item.sku} · ${r.item.name}", "${r.warehouse.name} · Existencia ${r.quantity} de mínimo ${r.item.minStock}", trailing = { StatusChip("LOW", "Reponer") }) } }
     }
 }
 

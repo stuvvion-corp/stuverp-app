@@ -176,5 +176,8 @@ fun statusLabel(s: String): String = when (s) {
     "DRAFT" -> "Borrador"; "CALCULATED" -> "Calculado"
     "PRESENT" -> "Presente"; "LATE" -> "Atraso"; "ABSENT" -> "Ausente"; "INCOMPLETE" -> "Incompleto"; "HOLIDAY" -> "Feriado"
     "REST_DAY" -> "Descanso"; "NO_SCHEDULE" -> "Sin jornada"; "ON_LEAVE" -> "Permiso"
+    "QUOTE" -> "Cotización"; "CONFIRMED" -> "Confirmado"; "PARTIAL" -> "Parcial"; "DELIVERED" -> "Entregado"; "RECEIVED" -> "Recibido"
+    "PLANNED" -> "Planificada"; "RELEASED" -> "Liberada"; "IN_PROGRESS" -> "En proceso"; "DONE" -> "Terminada"
+    "IMPORTED" -> "Registrado"; "ALREADY_IMPORTED" -> "Ya registrado"; "DUPLICATE_FILE" -> "Archivo repetido"; "NEEDS_REVIEW" -> "Revisar"; "FAILED" -> "Error"
     else -> s
 }

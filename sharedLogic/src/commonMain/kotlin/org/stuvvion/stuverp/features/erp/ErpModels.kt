@@ -4,7 +4,7 @@ import kotlinx.serialization.Serializable
 
 /*
  * Contratos del ERP financiero y logístico del backend stuverp:
- * /api/v1/{gl,bank,inventory,purchasing,receivables,fixed-assets,budgets,tax,analytics,erp/access}.
+ * /api/v1/{gl,bank,inventory,purchasing,receivables,sales,manufacturing,approvals,intake,command-center,fixed-assets,budgets,tax,analytics,erp/access}.
  * Montos y cantidades como String (BigDecimal en el backend; el parser lenient acepta número o texto). Fechas ISO-8601 (AAAA-MM-DD).
  * Los enums llegan como String para que un valor nuevo del backend no rompa el cliente.
  */
@@ -17,6 +17,7 @@ object ErpPermission {
     const val AR_READ = "AR_READ"; const val AR_WRITE = "AR_WRITE"; const val AR_COLLECT = "AR_COLLECT"
     const val FA_READ = "FA_READ"; const val FA_WRITE = "FA_WRITE"; const val FA_DEPRECIATE = "FA_DEPRECIATE"
     const val BUD_READ = "BUD_READ"; const val BUD_WRITE = "BUD_WRITE"; const val BUD_APPROVE = "BUD_APPROVE"
+    const val WF_READ = "WF_READ"; const val MFG_READ = "MFG_READ"; const val MFG_WRITE = "MFG_WRITE"
     const val ACCESS_ADMIN = "ACCESS_ADMIN"
 }
 
@@ -50,8 +51,10 @@ object ErpPermission {
 // ---- Inventario --------------------------------------------------------------------------------
 @Serializable data class Warehouse(val id: String, val code: String, val name: String, val active: Boolean = true)
 @Serializable data class InvItem(val id: String, val sku: String, val name: String, val unit: String, val minStock: String, val active: Boolean = true)
-@Serializable data class StockRow(val itemId: String, val warehouseId: String, val quantity: String, val avgCost: String, val value: String)
-@Serializable data class Valuation(val lines: List<StockRow> = emptyList(), val total: String)
+@Serializable data class StockRow(val item: InvItem, val warehouse: Warehouse, val quantity: String, val avgCost: String, val value: String, val belowMinimum: Boolean = false)
+@Serializable data class Valuation(val lines: List<StockRow> = emptyList(), val totalValue: String)
+@Serializable data class ReorderSuggestion(val itemId: String, val sku: String, val name: String, val onHand: String, val onOrder: String, val minStock: String, val quantity: String, val supplierId: String? = null, val unitCost: String? = null)
+@Serializable data class ReplenishmentResult(val orders: List<PurchaseOrder> = emptyList(), val withoutSupplier: List<ReorderSuggestion> = emptyList())
 
 // ---- Compras -----------------------------------------------------------------------------------
 @Serializable data class Supplier(val id: String, val ruc: String, val name: String, val email: String? = null, val paymentDays: Int = 30, val active: Boolean = true)
@@ -84,6 +87,29 @@ object ErpPermission {
     val vatWithheldByCustomers: String, val vatPayable: String, val taxCreditForNextMonth: String, val balanced: Boolean = false, val disclaimer: String = "",
 )
 
+// ---- Centro de mando ---------------------------------------------------------------------------
+@Serializable data class Balance(val total: String, val overdue: String)
+@Serializable data class MonthResult(val revenue: String, val expenses: String, val netIncome: String)
+/** [capped]: hay al menos [count]. */
+@Serializable data class PendingTask(val code: String, val title: String, val count: Int, val capped: Boolean = false)
+/** Un bloque nulo significa "sin permiso", no cero. */
+@Serializable data class CommandCenter(val date: String, val month: MonthResult? = null, val receivables: Balance? = null, val payables: Balance? = null, val inventoryValue: String? = null, val tasks: List<PendingTask> = emptyList())
+
+// ---- Pedidos de venta --------------------------------------------------------------------------
+@Serializable data class SoLine(val lineNo: Int, val itemId: String, val quantity: String, val unitPrice: String, val discountPct: String = "0", val vatRate: String, val deliveredQty: String = "0", val pending: String = "0", val net: String = "0")
+@Serializable data class SalesOrder(val id: String, val number: Long, val customerId: String, val date: String, val validUntil: String, val status: String, val invoiceId: String? = null, val lines: List<SoLine> = emptyList(), val subtotal: String, val tax: String, val total: String)
+
+// ---- Producción --------------------------------------------------------------------------------
+@Serializable data class BomLine(val itemId: String, val quantity: String, val scrapPct: String = "0")
+@Serializable data class Bom(val id: String, val name: String, val itemId: String, val outputQty: String, val active: Boolean = true, val lines: List<BomLine> = emptyList())
+@Serializable data class ProductionOrder(val id: String, val number: Long, val bomId: String, val itemId: String, val quantity: String, val produced: String, val dueDate: String, val status: String)
+@Serializable data class ProductionReport(val id: String, val ref: String, val quantity: String, val materialCost: String, val conversionCost: String, val unitCost: String)
+
+// ---- Aprobaciones y documentos -----------------------------------------------------------------
+@Serializable data class ApprovalRequest(val id: String, val documentType: String, val amount: String, val description: String, val status: String, val createdAt: String)
+@Serializable data class InboxEntry(val id: String, val fileName: String, val kind: String, val status: String, val detail: String? = null, val createdAt: String)
+@Serializable data class InboxOutcome(val fileName: String, val kind: String, val status: String, val detail: String? = null, val documentNumber: String? = null)
+
 // ---- Solicitudes -------------------------------------------------------------------------------
 @Serializable data class BudgetLineBody(val accountCode: String, val month: Int, val amount: String)
 @Serializable data class BudgetBody(val name: String, val year: Int, val lines: List<BudgetLineBody>)
@@ -94,3 +120,13 @@ object ErpPermission {
 @Serializable data class PaymentBody(val amount: String, val date: String, val bankAccountCode: String? = null, val reference: String? = null)
 @Serializable data class CustomerBody(val idType: String, val identification: String, val name: String, val email: String? = null, val creditDays: Int = 0, val creditLimit: String = "0")
 @Serializable data class SalesInvoiceBody(val customerId: String, val number: String, val issueDate: String, val subtotal: String, val tax: String, val source: String = "MANUAL", val sourceRef: String? = null, val revenueAccountCode: String? = null)
+@Serializable data class SoLineBody(val itemId: String, val quantity: String, val unitPrice: String, val discountPct: String = "0", val vatRate: String)
+@Serializable data class QuoteBody(val customerId: String, val date: String, val validUntil: String, val lines: List<SoLineBody>)
+@Serializable data class DeliveryLineBody(val lineNo: Int, val quantity: String)
+@Serializable data class DeliveryBody(val ref: String, val warehouseId: String, val date: String, val lines: List<DeliveryLineBody>)
+@Serializable data class OrderInvoiceBody(val number: String, val date: String)
+@Serializable data class ProductionPlanBody(val bomId: String, val quantity: String, val dueDate: String)
+@Serializable data class ProductionReportBody(val ref: String, val warehouseId: String, val quantity: String, val date: String, val conversionCost: String = "0", val absorptionAccount: String? = null)
+@Serializable data class DecisionBody(val comment: String? = null)
+@Serializable data class InboxItemBody(val fileName: String, val xml: String)
+@Serializable data class InboxBody(val items: List<InboxItemBody>)

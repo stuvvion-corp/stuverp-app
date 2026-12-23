@@ -86,6 +86,38 @@ class ErpApi(private val http: HttpClient) {
     // ---- Impuestos ------------------------------------------------------------------------------
     suspend fun vatSummary(year: Int, month: Int): ApiResult<VatSummary> = http.callApi { get("$BASE/tax/vat/$year/$month") }
 
+    // ---- Centro de mando y aprobaciones -----------------------------------------------------------
+    suspend fun commandCenter(): ApiResult<CommandCenter> = http.callApi { get("$BASE/command-center") }
+    /** Solicitudes cuyo paso actual decide esta persona. */
+    suspend fun approvalInbox(): ApiResult<List<ApprovalRequest>> = http.callApi { get("$BASE/approvals/inbox") }
+    suspend fun approve(id: String, comment: String? = null): ApiResult<ApprovalRequest> = http.callApi { postJson("$BASE/approvals/${id.seg()}/approve", DecisionBody(comment)) }
+    suspend fun reject(id: String, comment: String): ApiResult<ApprovalRequest> = http.callApi { postJson("$BASE/approvals/${id.seg()}/reject", DecisionBody(comment)) }
+
+    // ---- Pedidos de venta -------------------------------------------------------------------------
+    suspend fun salesOrders(status: String? = null): ApiResult<List<SalesOrder>> = http.callApi { get("$BASE/sales/orders") { parameter("status", status) } }
+    suspend fun quote(body: QuoteBody): ApiResult<SalesOrder> = http.callApi { postJson("$BASE/sales/orders", body) }
+    suspend fun confirmOrder(id: String): ApiResult<SalesOrder> = http.callApi { post("$BASE/sales/orders/${id.seg()}/confirm") }
+    /** Reenviar la misma `ref` no descuenta existencias dos veces. */
+    suspend fun deliverOrder(id: String, body: DeliveryBody): ApiResult<SalesOrder> = http.callApi { postJson("$BASE/sales/orders/${id.seg()}/deliveries", body) }
+    suspend fun invoiceOrder(id: String, body: OrderInvoiceBody): ApiResult<SalesOrder> = http.callApi { postJson("$BASE/sales/orders/${id.seg()}/invoice", body) }
+    suspend fun cancelOrder(id: String): ApiResult<SalesOrder> = http.callApi { post("$BASE/sales/orders/${id.seg()}/cancel") }
+
+    // ---- Reposición -------------------------------------------------------------------------------
+    suspend fun replenishment(): ApiResult<List<ReorderSuggestion>> = http.callApi { get("$BASE/purchasing/replenishment") }
+    /** Crea órdenes de compra en borrador; otra persona debe aprobarlas. */
+    suspend fun generateReplenishment(date: String): ApiResult<ReplenishmentResult> = http.callApi { post("$BASE/purchasing/replenishment") { parameter("date", date) } }
+
+    // ---- Producción -------------------------------------------------------------------------------
+    suspend fun boms(): ApiResult<List<Bom>> = http.callApi { get("$BASE/manufacturing/boms") }
+    suspend fun productionOrders(status: String? = null): ApiResult<List<ProductionOrder>> = http.callApi { get("$BASE/manufacturing/orders") { parameter("status", status) } }
+    suspend fun planProduction(body: ProductionPlanBody): ApiResult<ProductionOrder> = http.callApi { postJson("$BASE/manufacturing/orders", body) }
+    suspend fun releaseProduction(id: String): ApiResult<ProductionOrder> = http.callApi { post("$BASE/manufacturing/orders/${id.seg()}/release") }
+    suspend fun reportProduction(id: String, body: ProductionReportBody): ApiResult<ProductionReport> = http.callApi { postJson("$BASE/manufacturing/orders/${id.seg()}/reports", body) }
+
+    // ---- Bandeja de documentos SRI ----------------------------------------------------------------
+    suspend fun documentInbox(): ApiResult<List<InboxEntry>> = http.callApi { get("$BASE/intake/inbox") }
+    suspend fun processDocuments(body: InboxBody): ApiResult<List<InboxOutcome>> = http.callApi { postJson("$BASE/intake/inbox", body) }
+
     private suspend inline fun <reified B> HttpClient.postJson(path: String, body: B) = post(path) {
         contentType(ContentType.Application.Json)
         setBody(body)
