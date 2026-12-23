@@ -86,4 +86,22 @@ class ErpApiTest {
         assertTrue(a.can("GL_READ")); assertFalse(a.can("BUD_APPROVE"))
         assertTrue(org.stuvvion.stuverp.features.erp.ErpAccess("u", "t", owner = true).can("BUD_APPROVE"))
     }
+
+    // Respuestas reales del backend (prueba de extremo a extremo de stuverp): si el contrato cambia, estas pruebas deben actualizarse.
+    @Test fun decodesBackendResponses() = runTest {
+        val bodies = mapOf(
+            "/api/v1/inventory/valuation" to """{"lines":[{"item":{"id":"75d13774-73e5-431b-9dba-fbcc8882f2c6","tenantId":"fe2c4768-ad94-4ce5-bc54-b9821729bbb8","sku":"A1","name":"Articulo","unit":"UN","minStock":5.000,"active":true},"warehouse":{"id":"2e7349be-a858-4736-ad18-6334d2e8ce69","tenantId":"fe2c4768-ad94-4ce5-bc54-b9821729bbb8","code":"B1","name":"Bodega","active":true},"quantity":0.000,"avgCost":0.0000,"value":0.00,"belowMinimum":true},{"item":{"id":"4724e1eb-a90a-40dc-8a1d-3565f4f6d215","tenantId":"fe2c4768-ad94-4ce5-bc54-b9821729bbb8","sku":"F1","name":"Terminado","unit":"UN","minStock":0.000,"active":true},"warehouse":{"id":"2e7349be-a858-4736-ad18-6334d2e8ce69","tenantId":"fe2c4768-ad94-4ce5-bc54-b9821729bbb8","code":"B1","name":"Bodega","active":true},"quantity":1.000,"avgCost":10.0000,"value":10.00,"belowMinimum":false}],"totalValue":10.00}""",
+            "/api/v1/command-center" to """{"date":"2026-12-23","month":{"revenue":80.00,"expenses":30.00,"netIncome":50.00},"receivables":{"total":89.00,"overdue":0.00},"payables":{"total":0,"overdue":0},"inventoryValue":10.00,"tasks":[{"code":"PO_DRAFT","title":"Órdenes de compra por aprobar","count":1,"capped":false,"path":"/api/v1/purchasing/orders?status=DRAFT"},{"code":"LOW_STOCK","title":"Existencias bajo el mínimo","count":1,"capped":false,"path":"/api/v1/inventory/stock/low"}]}""",
+            "/api/v1/sales/orders" to """[{"id":"30d78f4a-25ce-4a1c-921b-9e0f0dde1619","tenantId":"fe2c4768-ad94-4ce5-bc54-b9821729bbb8","number":1,"customerId":"53e97bf2-4d44-40cd-a957-372547374187","date":"2026-12-23","validUntil":"2027-01-02","status":"DELIVERED","createdBy":"1e44a679-9e2b-40c5-8d5e-7864b45032b1","invoiceId":"13592ea2-eaf8-487f-9401-1bc2d4f25d72","lines":[{"lineNo":1,"itemId":"75d13774-73e5-431b-9dba-fbcc8882f2c6","quantity":8.000,"unitPrice":12.5000,"discountPct":0.00,"vatRate":15.00,"deliveredQty":8.000,"net":100.00,"pending":0.000}],"subtotal":100.00,"tax":15.00,"total":115.00}]""",
+            "/api/v1/manufacturing/orders" to """[{"id":"253625c9-57ba-4da3-ae37-09f65e04fd48","tenantId":"fe2c4768-ad94-4ce5-bc54-b9821729bbb8","number":1,"bomId":"58a8bff0-a568-47fe-8d0e-7e1cfa4107da","itemId":"4724e1eb-a90a-40dc-8a1d-3565f4f6d215","quantity":1.000,"produced":1.000,"dueDate":"2026-12-23","status":"DONE","createdBy":"1e44a679-9e2b-40c5-8d5e-7864b45032b1","lines":[{"itemId":"75d13774-73e5-431b-9dba-fbcc8882f2c6","required":2.000,"consumed":2.000,"pending":0.000}]}]""",
+        )
+        val api = ErpApi(mockClient { respond(bodies.getValue(it.url.encodedPath), HttpStatusCode.OK, json) })
+        val v = assertIs<ApiResult.Success<org.stuvvion.stuverp.features.erp.Valuation>>(api.valuation()).value
+        assertEquals("10.00", v.totalValue); assertEquals("A1", v.lines.first().item.sku)
+        val c = assertIs<ApiResult.Success<org.stuvvion.stuverp.features.erp.CommandCenter>>(api.commandCenter()).value
+        assertEquals("89.00", c.receivables?.total); assertTrue(c.tasks.any { it.code == "LOW_STOCK" })
+        val o = assertIs<ApiResult.Success<List<org.stuvvion.stuverp.features.erp.SalesOrder>>>(api.salesOrders()).value.single()
+        assertEquals("115.00", o.total); assertEquals("DELIVERED", o.status)
+        assertEquals("DONE", assertIs<ApiResult.Success<List<org.stuvvion.stuverp.features.erp.ProductionOrder>>>(api.productionOrders()).value.single().status)
+    }
 }

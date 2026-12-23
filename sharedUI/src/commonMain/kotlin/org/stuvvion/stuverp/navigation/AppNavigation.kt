@@ -33,7 +33,7 @@ import org.stuvvion.stuverp.ui.rememberLoader
 
 enum class Route(val title: String, val icon: ImageVector) {
     Home("Inicio", AppIcons.Home), Leave("Ausencias", AppIcons.Leave), Approvals("Aprobaciones", AppIcons.Approvals),
-    Employees("Colaboradores", AppIcons.Employees), Org("Estructura", AppIcons.Org), Payroll("Nómina", AppIcons.Payroll), Finance("Finanzas", AppIcons.Finance),
+    Employees("Colaboradores", AppIcons.Employees), Org("Estructura", AppIcons.Org), Payroll("Nómina", AppIcons.Payroll), Finance("Gestión", AppIcons.Finance),
     Observability("Observabilidad", AppIcons.Observability), Settings("Ajustes", AppIcons.Settings),
 }
 
@@ -55,7 +55,7 @@ fun AppNavigation(user: SessionUser, container: AppContainer, appearance: String
         return
     }
     val perms = remember(access.data) { Perms(access.data) }
-    // Acceso ERP (contabilidad, compras, ventas, inventario...). Si falla o no hay roles, el módulo "Finanzas" no se muestra.
+    // Acceso ERP (contabilidad, compras, ventas, inventario...). Si falla o no hay roles, el módulo "Gestión" no se muestra.
     val erpAccess = rememberLoader(user.userId) { container.erp.myAccess() }.data
     fun allowed(r: Route) = when (r) {
         Route.Home, Route.Leave, Route.Settings -> true
