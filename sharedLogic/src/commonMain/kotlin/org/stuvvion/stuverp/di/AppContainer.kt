@@ -11,6 +11,7 @@ import org.stuvvion.stuverp.core.storage.SecureStorage
 import org.stuvvion.stuverp.core.time.nowMillis
 import org.stuvvion.stuverp.facade.SessionFacade
 import org.stuvvion.stuverp.features.hr.HrApi
+import org.stuvvion.stuverp.features.observability.ObservabilityApi
 
 /**
  * Manual composition (no DI framework): exportable to Swift/JS with no extra dependencies.
@@ -36,6 +37,8 @@ class AppContainer(
 
     /** ERP financiero y logístico: contabilidad, bancos, inventario, compras, ventas, activos, presupuestos, impuestos. */
     val erp: org.stuvvion.stuverp.features.erp.ErpApi by lazy { org.stuvvion.stuverp.features.erp.ErpApi(apiClient) }
+
+    val observability: ObservabilityApi by lazy { ObservabilityApi(apiClient) }
 
     /** Full sign-out: revokes the Management session and deletes local credentials. */
     suspend fun signOut() {

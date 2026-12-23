@@ -1,4 +1,4 @@
-import { Briefcase, CalendarCheck, CalendarDays, Home, Network, Users as UsersIcon, Wallet } from 'lucide-react';
+import { Activity, Briefcase, CalendarCheck, CalendarDays, Home, Network, Users as UsersIcon, Wallet } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import AppLogo from '@/components/app-logo';
 import { NavMain, type NavItem } from '@/components/nav-main';
@@ -19,6 +19,7 @@ export function AppSidebar() {
         ...(p.org ? [{ title: 'Estructura', to: '/hr/org', icon: Network }] : []),
         ...(p.payroll ? [{ title: 'Nómina', to: '/hr/payroll', icon: Briefcase }] : []),
     ];
+    const organization: NavItem[] = p.owner ? [{ title: 'Observabilidad', to: '/observability', icon: Activity }] : [];
     return (
         <Sidebar collapsible="icon" variant="sidebar">
             <SidebarHeader>
@@ -35,6 +36,7 @@ export function AppSidebar() {
             <SidebarContent>
                 <NavMain label="Mi espacio" items={me} />
                 <NavMain label="Recursos humanos" items={hr} />
+                <NavMain label="Organización" items={organization} />
             </SidebarContent>
             <SidebarFooter><NavUser /></SidebarFooter>
         </Sidebar>

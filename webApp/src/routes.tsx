@@ -13,6 +13,7 @@ import Org from '@/pages/hr/org';
 import Payroll from '@/pages/hr/payroll';
 import MyLeave from '@/pages/me/leave';
 import MyPayslips from '@/pages/me/payslips';
+import Observability from '@/pages/observability';
 import AppearancePage from '@/pages/settings/appearance';
 
 type Perms = ReturnType<typeof usePermissions>;
@@ -34,6 +35,7 @@ export const router = createBrowserRouter(
                 { path: '/hr/employees', element: gated((p) => p.employees, <Employees />), handle: crumbs(['Colaboradores', '/hr/employees']) },
                 { path: '/hr/org', element: gated((p) => p.org, <Org />), handle: crumbs(['Estructura', '/hr/org']) },
                 { path: '/hr/payroll', element: gated((p) => p.payroll, <Payroll />), handle: crumbs(['Nómina', '/hr/payroll']) },
+                { path: '/observability', element: gated((p) => p.owner, <Observability />), handle: crumbs(['Observabilidad', '/observability']) },
                 {
                     path: '/settings', element: <SettingsLayout />, handle: crumbs(['Ajustes', '/settings/appearance']),
                     children: [
