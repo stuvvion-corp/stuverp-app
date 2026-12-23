@@ -20,6 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import org.stuvvion.stuverp.di.AppContainer
+import org.stuvvion.stuverp.ui.CardColumns
 import org.stuvvion.stuverp.ui.GlassCard
 import org.stuvvion.stuverp.ui.GlassPill
 import org.stuvvion.stuverp.ui.GlassRow
@@ -55,14 +56,16 @@ private fun Overview(api: ObservabilityApi, period: String) {
     StateBox(overview.loading, overview.error, onRetry = { overview.reload() }) {
         val d = overview.data ?: return@StateBox
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Facts(
-                "Personas activas" to "${d.totals.users}", "Personas en el periodo anterior" to "${d.previous.users}",
-                "Peticiones" to "${d.totals.requests}", "Peticiones en el periodo anterior" to "${d.previous.requests}",
-            )
-            Facts(
-                "Rechazadas" to "${d.totals.errors4xx}", "Error del servidor" to "${d.totals.errors5xx}",
-                "La mitad responde en" to "${d.totals.p50Ms} ms", "El 95 % responde en" to "${d.totals.p95Ms} ms",
-            )
+            CardColumns {
+                Facts(
+                    "Personas activas" to "${d.totals.users}", "Personas en el periodo anterior" to "${d.previous.users}",
+                    "Peticiones" to "${d.totals.requests}", "Peticiones en el periodo anterior" to "${d.previous.requests}",
+                )
+                Facts(
+                    "Rechazadas" to "${d.totals.errors4xx}", "Error del servidor" to "${d.totals.errors5xx}",
+                    "La mitad responde en" to "${d.totals.p50Ms} ms", "El 95 % responde en" to "${d.totals.p95Ms} ms",
+                )
+            }
             if (d.routes.isNotEmpty()) {
                 SectionTitle("Rutas más usadas")
                 GlassCard(Modifier.fillMaxWidth()) {
