@@ -13,6 +13,7 @@ export function usePermissions() {
   const can = (p: string) => !!access && (access.owner || access.permissions.includes(p));
   return {
     access,
+    owner: !!access?.owner,
     employees: can('EMPLOYEE_READ'),
     employeesWrite: can('EMPLOYEE_WRITE'),
     org: can('ORG_READ'),

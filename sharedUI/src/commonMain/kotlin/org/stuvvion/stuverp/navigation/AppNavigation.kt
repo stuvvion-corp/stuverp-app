@@ -31,6 +31,7 @@ import org.stuvvion.stuverp.features.hr.HomeScreen
 import org.stuvvion.stuverp.features.hr.MyLeaveScreen
 import org.stuvvion.stuverp.features.hr.OrgScreen
 import org.stuvvion.stuverp.features.hr.PayrollScreen
+import org.stuvvion.stuverp.features.observability.ObservabilityScreen
 import org.stuvvion.stuverp.features.settings.SettingsScreen
 import org.stuvvion.stuverp.ui.GlassCard
 import org.stuvvion.stuverp.ui.GlassRow
@@ -42,7 +43,7 @@ import org.stuvvion.stuverp.ui.rememberLoader
 
 enum class Route(val title: String, val glyph: String) {
     Home("Inicio", "▦"), Leave("Ausencias", "◔"), Approvals("Aprobaciones", "✓"),
-    Employees("Colaboradores", "☺"), Org("Estructura", "◍"), Payroll("Nómina", "▤"), Finance("Finanzas", "$"), Settings("Ajustes", "⚙"),
+    Employees("Colaboradores", "☺"), Org("Estructura", "◍"), Payroll("Nómina", "▤"), Finance("Finanzas", "$"), Observability("Observabilidad", "∿"), Settings("Ajustes", "⚙"),
 }
 
 private val PRIMARY = listOf(Route.Home, Route.Leave, Route.Employees)
@@ -73,6 +74,7 @@ fun AppNavigation(user: SessionUser, container: AppContainer, appearance: String
         Route.Org -> perms.org
         Route.Payroll -> perms.payroll
         Route.Finance -> erpAccess?.canSeeFinance() == true
+        Route.Observability -> user.organizationRole == "OWNER"
     }
     val secondary = Route.entries.filter { it !in PRIMARY && allowed(it) }
     var route by remember { mutableStateOf<Route?>(Route.Home) } // null = pantalla "Más"
@@ -97,6 +99,7 @@ fun AppNavigation(user: SessionUser, container: AppContainer, appearance: String
                     Route.Org -> OrgScreen(container, perms)
                     Route.Payroll -> PayrollScreen(container, perms)
                     Route.Finance -> erpAccess?.let { FinanceScreen(container, it) }
+                    Route.Observability -> ObservabilityScreen(container)
                     Route.Settings -> SettingsScreen(user, access.data!!, appearance, onAppearance, onSignOut)
                 }
             }
