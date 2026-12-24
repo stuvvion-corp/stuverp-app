@@ -44,6 +44,14 @@ class ErpApiTest {
         assertEquals(listOf(null, "e1"), seen)
     }
 
+    @Test fun comparedQuotesDecodeBackendShape() = runTest {
+        var path = ""
+        val api = ErpApi(mockClient { req -> path = req.url.encodedPath
+            respond("""[{"quote":{"id":"q","requisitionId":"r","supplierId":"s","reference":"C1","deliveryDays":2,"validUntil":"2026-12-31","lines":[{"lineNo":1,"unitCost":4.0000}]},"total":12.00,"expired":false,"cheapest":true}]""", HttpStatusCode.OK, json) })
+        val rows = assertIs<ApiResult.Success<List<org.stuvvion.stuverp.features.erp.ComparedQuote>>>(api.supplierQuotes("r")).value
+        assertEquals("/api/v1/purchasing/requisitions/r/quotes", path); assertEquals("12.00", rows.single().total); assertTrue(rows.single().cheapest)
+    }
+
     @Test fun cashFlowDecodesProjectionAndKeepsDisclaimer() = runTest {
         var query = ""
         val api = ErpApi(mockClient { req ->

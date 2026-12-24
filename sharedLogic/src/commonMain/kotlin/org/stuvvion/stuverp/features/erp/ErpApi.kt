@@ -54,6 +54,14 @@ class ErpApi(private val http: HttpClient) {
     suspend fun purchaseOrders(status: String? = null): ApiResult<List<PurchaseOrder>> = http.callApi { get("$BASE/purchasing/orders") { parameter("status", status) } }
     suspend fun createPurchaseOrder(body: PurchaseOrderBody): ApiResult<PurchaseOrder> = http.callApi { postJson("$BASE/purchasing/orders", body) }
     /** El backend rechaza que quien creó la orden la apruebe. */
+    suspend fun requisitions(): ApiResult<List<Requisition>> = http.callApi { get("$BASE/purchasing/requisitions") }
+    suspend fun createRequisition(body: RequisitionBody): ApiResult<Requisition> = http.callApi { postJson("$BASE/purchasing/requisitions", body) }
+    suspend fun decideRequisition(id: String, approve: Boolean): ApiResult<Requisition> =
+        http.callApi { post("$BASE/purchasing/requisitions/${id.seg()}/" + if (approve) "approve" else "reject") }
+    suspend fun supplierQuotes(requisitionId: String): ApiResult<List<ComparedQuote>> = http.callApi { get("$BASE/purchasing/requisitions/${requisitionId.seg()}/quotes") }
+    suspend fun addSupplierQuote(requisitionId: String, body: SupplierQuoteBody): ApiResult<SupplierQuote> = http.callApi { postJson("$BASE/purchasing/requisitions/${requisitionId.seg()}/quotes", body) }
+    suspend fun awardRequisition(id: String, body: AwardBody): ApiResult<Requisition> = http.callApi { postJson("$BASE/purchasing/requisitions/${id.seg()}/award", body) }
+    suspend fun closeYear(year: Int): ApiResult<ClosingEntry> = http.callApi { post("$GL/years/$year/close") }
     suspend fun approvePurchaseOrder(id: String): ApiResult<PurchaseOrder> = http.callApi { post("$BASE/purchasing/orders/${id.seg()}/approve") }
     suspend fun cancelPurchaseOrder(id: String): ApiResult<PurchaseOrder> = http.callApi { post("$BASE/purchasing/orders/${id.seg()}/cancel") }
     suspend fun bills(openOnly: Boolean = false): ApiResult<List<SupplierBill>> = http.callApi { get("$BASE/purchasing/bills") { parameter("openOnly", openOnly) } }

@@ -1,5 +1,9 @@
 package org.stuvvion.stuverp.features.erp
 
+import org.stuvvion.stuverp.core.http.ApiResult
+import org.stuvvion.stuverp.ui.errorOrNull
+import org.stuvvion.stuverp.ui.ConfirmDialog
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -76,7 +80,7 @@ fun FinanceScreen(container: AppContainer, access: ErpAccess) {
             Section.Purchases -> PurchasesSection(erp, access, today)
             Section.Production -> ProductionSection(erp, access, today)
             Section.Documents -> DocumentsSection(erp, access)
-            Section.Summary -> SummarySection(erp, today.toString(), access.can(ErpPermission.BUD_READ))
+            Section.Summary -> SummarySection(erp, today.toString(), access)
             Section.Receivables -> AgingSection(rememberLoader(today) { erp.receivablesAging(today.toString()) }, "Cartera por cobrar (antigüedad)")
             Section.Payables -> AgingSection(rememberLoader(today) { erp.payablesAging(today.toString()) }, "Cuentas por pagar (antigüedad)")
             Section.Inventory -> InventorySection(erp)
@@ -95,7 +99,10 @@ internal fun <T> Load(loader: Loader<T>, empty: (T) -> Boolean = { false }, cont
 }
 
 @Composable
-private fun SummarySection(erp: ErpApi, today: String, showCash: Boolean) {
+private fun SummarySection(erp: ErpApi, today: String, access: ErpAccess) {
+    val showCash = access.can(ErpPermission.BUD_READ)
+    var closing by remember { mutableStateOf(false) }
+    var closed by remember { mutableStateOf<String?>(null) }
     val from = today.take(4) + "-01-01"
     val kpis = rememberLoader(today) { erp.financialKpis(from, today) }
     Load(kpis) { k ->
@@ -116,6 +123,16 @@ private fun SummarySection(erp: ErpApi, today: String, showCash: Boolean) {
                     if (!k.balanced) Text("El mayor no cuadra: revisa asientos", color = MaterialTheme.colorScheme.error)
                 }
             }
+        }
+    }
+    if (access.can(ErpPermission.GL_CLOSE)) {
+        val year = today.take(4).toInt() - 1
+        OutlinedButton(onClick = { closing = true }) { Text("Cerrar ejercicio $year") }
+        closed?.let { Text(it) }
+        if (closing) ConfirmDialog("Cerrar ejercicio $year", "Se traslada el resultado de $year a patrimonio con un asiento al 31 de diciembre. Puede revertirse.", "Cerrar", { closing = false }) {
+            val result = erp.closeYear(year)
+            if (result is ApiResult.Success) { closed = "Cierre registrado: asiento N.º ${result.value.number}"; kpis.reload() }
+            result.errorOrNull()
         }
     }
     if (showCash) {
