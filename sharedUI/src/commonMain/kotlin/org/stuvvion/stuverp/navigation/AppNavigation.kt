@@ -24,7 +24,6 @@ import org.stuvvion.stuverp.features.hr.HomeScreen
 import org.stuvvion.stuverp.features.hr.MyLeaveScreen
 import org.stuvvion.stuverp.features.hr.OrgScreen
 import org.stuvvion.stuverp.features.hr.PayrollScreen
-import org.stuvvion.stuverp.features.observability.ObservabilityScreen
 import org.stuvvion.stuverp.features.settings.SettingsScreen
 import org.stuvvion.stuverp.ui.AppIcons
 import org.stuvvion.stuverp.ui.Perms
@@ -34,7 +33,7 @@ import org.stuvvion.stuverp.ui.rememberLoader
 enum class Route(val title: String, val icon: ImageVector) {
     Home("Inicio", AppIcons.Home), Leave("Ausencias", AppIcons.Leave), Approvals("Aprobaciones", AppIcons.Approvals),
     Employees("Colaboradores", AppIcons.Employees), Org("Estructura", AppIcons.Org), Payroll("Nómina", AppIcons.Payroll), Finance("Gestión", AppIcons.Finance),
-    Observability("Observabilidad", AppIcons.Observability), Settings("Ajustes", AppIcons.Settings),
+    Settings("Ajustes", AppIcons.Settings),
 }
 
 private val PRIMARY = setOf(Route.Home.name, Route.Leave.name, Route.Employees.name)
@@ -64,7 +63,6 @@ fun AppNavigation(user: SessionUser, container: AppContainer, appearance: String
         Route.Org -> perms.org
         Route.Payroll -> perms.payroll
         Route.Finance -> erpAccess?.canSeeFinance() == true
-        Route.Observability -> user.organizationRole == "OWNER"
     }
     var route by remember { mutableStateOf<Route?>(Route.Home) } // null = pantalla "Más"
 
@@ -82,7 +80,6 @@ fun AppNavigation(user: SessionUser, container: AppContainer, appearance: String
             Route.Org -> OrgScreen(container, perms)
             Route.Payroll -> PayrollScreen(container, perms)
             Route.Finance -> erpAccess?.let { FinanceScreen(container, it) }
-            Route.Observability -> ObservabilityScreen(container)
             Route.Settings -> SettingsScreen(user, access.data!!, appearance, onAppearance, onSignOut)
         }
     }
