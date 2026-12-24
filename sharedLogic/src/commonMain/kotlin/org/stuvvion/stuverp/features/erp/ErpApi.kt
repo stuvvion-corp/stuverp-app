@@ -21,6 +21,7 @@ class ErpApi(private val http: HttpClient) {
     suspend fun myAccess(): ApiResult<ErpAccess> = http.callApi { get("api/v1/erp/access/me") }
     /** Rol → permisos. */
     suspend fun roles(): ApiResult<Map<String, List<String>>> = http.callApi { get("api/v1/erp/access/roles") }
+    suspend fun legalEntities(): ApiResult<List<EntityOption>> = http.callApi { get("api/v1/org/entities/selectable") }
     suspend fun grants(): ApiResult<List<ErpGrant>> = http.callApi { get("api/v1/erp/access/grants") }
 
     // ---- Contabilidad ---------------------------------------------------------------------------
