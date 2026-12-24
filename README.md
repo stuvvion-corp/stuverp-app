@@ -52,4 +52,4 @@ hasta que se agreguen los certificados de firma.
 
 ## Pendiente
 - Pantallas de reclutamiento, desempeño, desvinculación, contratos/firma y documentos del expediente (los contratos existen en el backend).
-- Dominio público del ERP para `.env.production` (no definido aún en `stuvvion-infra`).
+- La web se publica con un tag `v*` (workflow `deploy`) en `https://erp.stuvvion.com`.
