@@ -36,11 +36,11 @@ import org.stuvvion.stuverp.ui.money
 import org.stuvvion.stuverp.ui.rememberLoader
 
 /** Acepta coma decimal; null si no es un número con hasta [scale] decimales. */
-private fun decimal(text: String, scale: Int): String? = text.trim().replace(',', '.').takeIf { Regex("^\\d{1,9}(\\.\\d{1,$scale})?$").matches(it) }
-private fun positive(text: String, scale: Int): String? = decimal(text, scale)?.takeIf { it.toDouble() > 0 }
+internal fun decimal(text: String, scale: Int): String? = text.trim().replace(',', '.').takeIf { Regex("^\\d{1,9}(\\.\\d{1,$scale})?$").matches(it) }
+internal fun positive(text: String, scale: Int): String? = decimal(text, scale)?.takeIf { it.toDouble() > 0 }
 
 @Composable
-private fun Field(label: String, value: String, onChange: (String) -> Unit, lines: Int = 1) =
+internal fun Field(label: String, value: String, onChange: (String) -> Unit, lines: Int = 1) =
     OutlinedTextField(value, onChange, label = { Text(label) }, singleLine = lines == 1, minLines = lines, maxLines = if (lines == 1) 1 else 10, modifier = Modifier.fillMaxWidth())
 
 // ---------------- Hoy ----------------
@@ -183,6 +183,7 @@ internal fun PurchasesSection(erp: ErpApi, access: ErpAccess, today: LocalDate) 
     val orders = rememberLoader(Unit) { erp.purchaseOrders() }
     val suppliers = rememberLoader(Unit) { erp.suppliers() }
     val suggestions = rememberLoader(Unit) { erp.replenishment() }
+    RequisitionsSection(erp, access, today) { orders.reload() }
     var approving by remember { mutableStateOf<PurchaseOrder?>(null) }
     var generating by remember { mutableStateOf(false) }
     SectionTitle("Reposición sugerida")

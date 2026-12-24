@@ -17,7 +17,7 @@ object ErpPermission {
     const val AR_READ = "AR_READ"; const val AR_WRITE = "AR_WRITE"; const val AR_COLLECT = "AR_COLLECT"
     const val FA_READ = "FA_READ"; const val FA_WRITE = "FA_WRITE"; const val FA_DEPRECIATE = "FA_DEPRECIATE"
     const val BUD_READ = "BUD_READ"; const val BUD_WRITE = "BUD_WRITE"; const val BUD_APPROVE = "BUD_APPROVE"
-    const val WF_READ = "WF_READ"; const val MFG_READ = "MFG_READ"; const val MFG_WRITE = "MFG_WRITE"
+    const val WF_READ = "WF_READ"; const val WF_SUBMIT = "WF_SUBMIT"; const val MFG_READ = "MFG_READ"; const val MFG_WRITE = "MFG_WRITE"
     const val ACCESS_ADMIN = "ACCESS_ADMIN"
 }
 
@@ -133,3 +133,24 @@ object ErpPermission {
 
 @Serializable
 data class EntityOption(val id: String, val code: String, val legalName: String)
+
+@Serializable
+data class RequisitionLine(val lineNo: Int, val itemId: String, val quantity: String)
+@Serializable
+data class Requisition(val id: String, val number: Long, val reason: String, val status: String, val createdBy: String, val lines: List<RequisitionLine> = emptyList())
+@Serializable
+data class SupplierQuote(val id: String, val supplierId: String, val reference: String, val deliveryDays: Int, val validUntil: String)
+@Serializable
+data class ComparedQuote(val quote: SupplierQuote, val total: String, val expired: Boolean, val cheapest: Boolean)
+@Serializable
+data class RequisitionLineBody(val itemId: String, val quantity: String)
+@Serializable
+data class RequisitionBody(val reason: String, val lines: List<RequisitionLineBody>)
+@Serializable
+data class QuoteLineBody(val lineNo: Int, val unitCost: String)
+@Serializable
+data class SupplierQuoteBody(val supplierId: String, val reference: String, val deliveryDays: Int, val validUntil: String, val lines: List<QuoteLineBody>)
+@Serializable
+data class AwardBody(val quoteId: String, val justification: String? = null)
+@Serializable
+data class ClosingEntry(val number: Long)
