@@ -11,6 +11,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -27,6 +28,7 @@ import org.stuvvion.stuverp.ui.GlassPill
 import org.stuvvion.stuverp.ui.GlassRow
 import org.stuvvion.stuverp.ui.InfoRow
 import org.stuvvion.stuverp.ui.Loader
+import org.stuvvion.stuverp.ui.Picker
 import org.stuvvion.stuverp.ui.Screen
 import org.stuvvion.stuverp.ui.SectionTitle
 import org.stuvvion.stuverp.ui.StateBox
@@ -55,10 +57,19 @@ fun FinanceScreen(container: AppContainer, access: ErpAccess) {
     var current by remember { mutableStateOf(sections.firstOrNull()) }
     val today = remember { Clock.System.todayIn(TimeZone.currentSystemDefault()) }
     Screen("Gestión", "Datos del ERP según tus permisos") {
+        // Con una sola entidad el backend la asigna; el selector solo aparece cuando hay que elegir.
+        val entities = rememberLoader(Unit) { erp.legalEntities() }
+        var entity by remember { mutableStateOf<EntityOption?>(null) }
+        val options = entities.data.orEmpty()
+        if (options.size > 1) {
+            val selected = entity ?: options.firstOrNull { it.id == container.legalEntity.id }
+            Picker("Todas las entidades (solo consulta)", options, selected, { "${it.code} · ${it.legalName}" }, { container.legalEntity.id = it?.id; entity = it }, allowClear = "Todas las entidades (solo consulta)")
+        }
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             sections.forEach { s -> GlassPill(selected = s == current, onClick = { current = s }) { Text(s.title, Modifier.padding(horizontal = 12.dp, vertical = 8.dp), style = MaterialTheme.typography.labelLarge) } }
         }
-        when (current) {
+        // key: al cambiar de entidad las secciones vuelven a cargar.
+        key(entity?.id) { when (current) {
             Section.Today -> TodaySection(erp)
             Section.Decisions -> DecisionsSection(erp)
             Section.Orders -> OrdersSection(erp, access, today)
@@ -73,7 +84,7 @@ fun FinanceScreen(container: AppContainer, access: ErpAccess) {
             Section.Budgets -> BudgetsSection(erp, today.month.number)
             Section.Bank -> BankSection(erp, today.toString())
             null -> Text("Sin permisos para módulos financieros")
-        }
+        } }
     }
 }
 

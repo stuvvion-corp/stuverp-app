@@ -30,6 +30,10 @@ private val CorrelationId = createClientPlugin("CorrelationId") {
     }
 }
 
+internal fun legalEntityPlugin(scope: LegalEntityScope) = createClientPlugin("LegalEntity") {
+    onRequest { request, _ -> scope.id?.let { request.headers.append("X-Legal-Entity", it) } }
+}
+
 private fun HttpClientConfig<*>.configureCommon(config: EnvironmentConfig) {
     expectSuccess = false
     install(ContentNegotiation) { json(ApiJson) }
@@ -51,13 +55,14 @@ private fun HttpClientConfig<*>.configureCommon(config: EnvironmentConfig) {
 fun createAuthHttpClient(config: EnvironmentConfig): HttpClient = HttpClient { configureCommon(config) }
 
 /** Cliente de la API del producto: base URL por ambiente, Bearer (token de Management) con refresh automático ante 401. */
-fun createApiHttpClient(config: EnvironmentConfig, session: SessionManager): HttpClient = HttpClient {
+fun createApiHttpClient(config: EnvironmentConfig, session: SessionManager, scope: LegalEntityScope = LegalEntityScope()): HttpClient = HttpClient {
     configureCommon(config)
     install(DefaultRequest) {
         url(config.apiBaseUrl + "/")
         headers.append(HttpHeaders.Accept, "application/json")
     }
     install(CorrelationId)
+    install(legalEntityPlugin(scope))
     install(Auth) {
         bearer {
             loadTokens { session.currentTokens()?.let { BearerTokens(it.accessToken, it.refreshToken) } }

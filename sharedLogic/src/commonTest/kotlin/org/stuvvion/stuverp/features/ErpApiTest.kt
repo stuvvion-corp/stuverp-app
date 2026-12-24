@@ -35,6 +35,15 @@ class ErpApiTest {
         assertEquals("1500.00", tb.rows.single().balance); assertTrue(tb.balanced)
     }
 
+    @Test fun legalEntityHeaderIsOptIn() = runTest {
+        val seen = mutableListOf<String?>()
+        val scope = org.stuvvion.stuverp.core.http.LegalEntityScope()
+        val api = ErpApi(mockClient { req -> seen += req.headers["X-Legal-Entity"]; respond("[]", HttpStatusCode.OK, json) }
+            .config { install(org.stuvvion.stuverp.core.http.legalEntityPlugin(scope)) })
+        api.legalEntities(); scope.id = "e1"; api.legalEntities()
+        assertEquals(listOf(null, "e1"), seen)
+    }
+
     @Test fun cashFlowDecodesProjectionAndKeepsDisclaimer() = runTest {
         var query = ""
         val api = ErpApi(mockClient { req ->

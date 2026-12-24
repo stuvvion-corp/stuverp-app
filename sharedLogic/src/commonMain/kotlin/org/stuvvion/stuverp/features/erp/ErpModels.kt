@@ -130,3 +130,6 @@ object ErpPermission {
 @Serializable data class DecisionBody(val comment: String? = null)
 @Serializable data class InboxItemBody(val fileName: String, val xml: String)
 @Serializable data class InboxBody(val items: List<InboxItemBody>)
+
+@Serializable
+data class EntityOption(val id: String, val code: String, val legalName: String)

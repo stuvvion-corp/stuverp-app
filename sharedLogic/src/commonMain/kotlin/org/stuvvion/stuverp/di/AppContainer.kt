@@ -5,6 +5,7 @@ import org.stuvvion.stuverp.core.auth.AuthApi
 import org.stuvvion.stuverp.core.auth.SessionManager
 import org.stuvvion.stuverp.core.auth.TokenStore
 import org.stuvvion.stuverp.core.config.EnvironmentConfig
+import org.stuvvion.stuverp.core.http.LegalEntityScope
 import org.stuvvion.stuverp.core.http.createApiHttpClient
 import org.stuvvion.stuverp.core.http.createAuthHttpClient
 import org.stuvvion.stuverp.core.storage.SecureStorage
@@ -29,8 +30,10 @@ class AppContainer(
 
     val session: SessionManager = SessionManager(auth = auth, tokenStore = TokenStore(secureStorage))
 
+    val legalEntity = LegalEntityScope()
+
     /** Authenticated HTTP client for the ERP API. */
-    val apiClient: HttpClient by lazy { createApiHttpClient(config, session) }
+    val apiClient: HttpClient by lazy { createApiHttpClient(config, session, legalEntity) }
 
     /** RR. HH. */
     val hr: HrApi by lazy { HrApi(apiClient) }
@@ -43,6 +46,7 @@ class AppContainer(
     /** Full sign-out: revokes the Management session and deletes local credentials. */
     suspend fun signOut() {
         session.signOut()
+        legalEntity.id = null
     }
 
     /** Facade without advanced Kotlin types for SwiftUI and React. */
