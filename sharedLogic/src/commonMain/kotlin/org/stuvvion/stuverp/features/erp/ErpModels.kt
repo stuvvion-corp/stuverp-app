@@ -20,6 +20,7 @@ object ErpPermission {
     const val WF_READ = "WF_READ"; const val WF_SUBMIT = "WF_SUBMIT"; const val MFG_READ = "MFG_READ"; const val MFG_WRITE = "MFG_WRITE"
     const val PRJ_READ = "PRJ_READ"; const val PRJ_WRITE = "PRJ_WRITE"; const val MNT_READ = "MNT_READ"; const val MNT_WRITE = "MNT_WRITE"
     const val QA_READ = "QA_READ"; const val QA_WRITE = "QA_WRITE"; const val LOG_READ = "LOG_READ"; const val LOG_WRITE = "LOG_WRITE"
+    const val ORG_READ = "ORG_READ"; const val ORG_WRITE = "ORG_WRITE"
     const val ACCESS_ADMIN = "ACCESS_ADMIN"
 }
 

@@ -81,7 +81,7 @@ const salesOrders: Resource = {
 const customers: Resource = {
     title: 'Clientes', perm: 'AR_READ', path: () => `${BASE}/receivables/customers`,
     columns: [['Nombre', (r) => r.name], ['Identificación', (r) => r.identification], ['Correo', (r) => r.email ?? '—']],
-    create: [create('Nuevo cliente', 'AR_WRITE', `${BASE}/receivables/customers`, [choose('idType', 'Tipo', [['RUC', 'RUC'], ['CEDULA', 'Cédula'], ['PASSPORT', 'Pasaporte']]), text('identification', 'Identificación'), text('name', 'Nombre'), text('email', 'Correo', { optional: true }), { name: 'creditDays', label: 'Días de crédito', type: 'int', initial: '0' }])],
+    create: [create('Nuevo cliente', 'AR_WRITE', `${BASE}/receivables/customers`, [choose('idType', 'Tipo', [['04', 'RUC'], ['05', 'Cédula'], ['06', 'Pasaporte']]), text('identification', 'Identificación'), text('name', 'Nombre'), text('email', 'Correo', { optional: true }), { name: 'creditDays', label: 'Días de crédito', type: 'int', initial: '0' }])],
 };
 const salesInvoices: Resource = {
     title: 'Facturas por cobrar', perm: 'AR_READ', path: () => `${BASE}/receivables/invoices?openOnly=true`, lookups: { customers: `${BASE}/receivables/customers` },
@@ -120,12 +120,27 @@ const requisitions: Resource = {
     ],
     detail: (r) => [quotes(r)],
 };
+const pendingPo = (order: Row): Row[] => order.lines.filter((l: Row) => Number(l.pending) > 0);
 const purchaseOrders: Resource = {
     title: 'Órdenes de compra', perm: 'PUR_READ', path: () => `${BASE}/purchasing/orders`, lookups: { suppliers: `${BASE}/purchasing/suppliers` },
     columns: [['N.º', (r) => r.number], ['Proveedor', (r, lk) => named(lk, 'suppliers', r.supplierId)], ['Fecha', (r) => date(r.date)], ['Total', (r) => money(r.total)], ['Estado', (r) => badge(r.status)]],
     create: [create('Nueva orden', 'PUR_WRITE', `${BASE}/purchasing/orders`, [supplierField, day('date', 'Fecha'), lines('lines', 'Productos', [itemField(), decimal('quantity', 'Cantidad'), decimal('unitCost', 'Costo unitario')])])],
     actions: [
         { label: 'Aprobar', perm: 'PUR_APPROVE', show: (r) => r.status === 'DRAFT', run: bare((r) => `${BASE}/purchasing/orders/${id(r.id)}/approve`) },
+        {
+            label: 'Recibir', perm: 'PUR_RECEIVE', show: (r) => (r.status === 'APPROVED' || r.status === 'PARTIAL') && pendingPo(r).length > 0,
+            description: 'Ingresa a bodega todo lo pendiente de la orden. El lote solo aplica a productos con control por lote o serie.',
+            fields: (r) => [warehouseField(), day('date', 'Fecha'), ...pendingPo(r).flatMap((l: Row): FieldDef[] => [
+                text(`lot${l.lineNo}`, `Lote de la línea ${l.lineNo}`, { optional: true }), { name: `exp${l.lineNo}`, label: `Caducidad de la línea ${l.lineNo}`, type: 'date', optional: true }])],
+            // La referencia sale de lo ya recibido: reintentar tras un corte de red no duplica el ingreso.
+            run: (v, r) => api.post(`${BASE}/purchasing/orders/${id(r.id)}/receipts`, {
+                warehouseId: v.warehouseId, date: v.date, ref: `WEB-${r.number}-${r.lines.map((l: Row) => l.receivedQty).join('-')}`.slice(0, 60),
+                lines: pendingPo(r).map((l: Row) => ({
+                    lineNo: l.lineNo, quantity: l.pending,
+                    lots: v[`lot${l.lineNo}`] ? [{ code: v[`lot${l.lineNo}`], quantity: l.pending, expiry: v[`exp${l.lineNo}`] }] : [],
+                })),
+            }),
+        },
         { label: 'Anular', perm: 'PUR_WRITE', destructive: true, show: (r) => r.status === 'DRAFT', run: bare((r) => `${BASE}/purchasing/orders/${id(r.id)}/cancel`) },
     ],
 };
@@ -228,6 +243,14 @@ const income: Resource = {
 const accounts: Resource = {
     title: 'Plan de cuentas', perm: 'GL_READ', path: () => `${GL}/accounts`,
     columns: [['Código', (r) => r.code], ['Nombre', (r) => r.name], ['Tipo', (r) => r.type]],
+    create: [{ label: 'Crear plan de cuentas base', perm: 'GL_WRITE', description: 'Sin plan de cuentas las operaciones no generan asientos. Las cuentas que ya existen no se tocan.', run: async () => { const r = await api.postEmpty<Row>(`${GL}/accounts/seed`); return `Cuentas creadas: ${r.created}`; } }],
+};
+
+// ---------------- Empresa ----------------
+const companies: Resource = {
+    title: 'Empresas (razón social y RUC)', path: () => `${BASE}/org/entities`,
+    columns: [['Código', (r) => r.code], ['Razón social', (r) => r.legalName], ['RUC', (r) => r.taxId], ['Estado', (r) => badge(r.active ? 'ACTIVE' : 'SUSPENDED')]],
+    create: [create('Registrar empresa', 'ORG_WRITE', `${BASE}/org/entities`, [text('code', 'Código'), text('legalName', 'Razón social'), text('taxId', 'RUC'), text('countryCode', 'País', { initial: 'EC' }), text('currency', 'Moneda', { initial: 'USD' })])],
 };
 const assets: Resource = {
     title: 'Activos fijos', perm: 'FA_READ', path: () => `${BASE}/fixed-assets`,
@@ -369,7 +392,7 @@ const atsFields: FieldDef[] = [
     decimal('baseNotSubject', 'Base no objeto de IVA', { initial: '0' }), decimal('baseZero', 'Base 0 %', { initial: '0' }), decimal('baseTaxed', 'Base gravada', { initial: '0' }), decimal('baseExempt', 'Base exenta', { initial: '0' }), decimal('ice', 'ICE', { initial: '0' }),
     ...[10, 20, 30, 50, 70, 100].map((p) => decimal(`vatWithheld${p}`, `IVA retenido ${p} %`, { initial: '0' })),
     lines('air', 'Retención en la fuente de renta', [text('code', 'Código de retención'), decimal('base', 'Base'), decimal('percentage', 'Porcentaje'), decimal('amount', 'Valor')], { optional: true }),
-    lines('retentions', 'Comprobante de retención emitido (uno)', [text('establishment', 'Establecimiento'), text('emissionPoint', 'Punto de emisión'), text('sequential', 'Secuencial'), text('authorization', 'Autorización'), { name: 'date', label: 'Fecha', type: 'date' }], { optional: true }),
+    lines('retentions', 'Comprobante de retención emitido (uno)', [text('establishment', 'Establecimiento'), text('emissionPoint', 'Punto de emisión'), text('sequential', 'Secuencial'), text('authorization', 'Autorización de la retención'), { name: 'date', label: 'Fecha', type: 'date' }], { optional: true }),
 ];
 const atsPurchases: Resource = {
     title: 'Datos ATS por compra', perm: 'PUR_READ', filters: [yearMonth], path: () => `${BASE}/purchasing/bills`,
@@ -386,7 +409,8 @@ const imports: Resource = {
     title: 'Archivos CSV', columns: [],
     create: ([['CUSTOMERS', 'Cargar clientes', 'tipo_id,identificacion,nombre'], ['SUPPLIERS', 'Cargar proveedores', 'ruc,nombre'], ['ITEMS', 'Cargar productos', 'sku,nombre,unidad'], ['OPENING_STOCK', 'Cargar saldos de bodega', 'sku,bodega,cantidad,costo_unitario']] as const)
         .map(([type, label, columns]): Act => ({
-            label, description: `Primera fila: ${columns}. Reintentar el mismo archivo no duplica registros.`, fields: [text('csv', 'CSV', { type: 'textarea' })],
+            label, description: `Primera fila: ${columns}${type === 'CUSTOMERS' ? ' (tipo_id: 04 RUC, 05 cédula, 06 pasaporte)' : ''}. Reintentar el mismo archivo no duplica registros.`,
+            fields: [text('csv', 'CSV', { type: 'textarea' }), ...(type === 'OPENING_STOCK' ? [text('offsetAccount', 'Cuenta de contrapartida (la define tu contador)')] : [])],
             run: async (v) => {
                 const r = await api.post<Row>(`${BASE}/intake/bulk/${type}`, { ...v, date: type === 'OPENING_STOCK' ? localDate() : undefined });
                 return [`Filas ${r.rows}, cargadas ${r.imported}, ya existían ${r.alreadyExisting}, con error ${r.failed}`, ...r.issues.slice(0, 50).map((i: Row) => `Fila ${i.row}: ${i.message}`)].join('\n');
@@ -395,6 +419,7 @@ const imports: Resource = {
 };
 
 export const MODULES: ErpModule[] = [
+    { id: 'company', title: 'Empresa', anyOf: ['ORG_READ'], resources: [companies] },
     { id: 'approvals', title: 'Aprobaciones ERP', anyOf: ['WF_READ'], resources: [approvals] },
     { id: 'sales', title: 'Ventas y cobros', anyOf: ['AR_READ'], resources: [salesOrders, salesInvoices, customers] },
     { id: 'crm', title: 'CRM', anyOf: ['AR_READ'], resources: [opportunities, pipeline] },

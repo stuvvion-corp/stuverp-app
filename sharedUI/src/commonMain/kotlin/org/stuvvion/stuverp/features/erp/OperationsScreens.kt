@@ -185,6 +185,7 @@ internal fun PurchasesSection(erp: ErpApi, access: ErpAccess, today: LocalDate) 
     val suggestions = rememberLoader(Unit) { erp.replenishment() }
     RequisitionsSection(erp, access, today) { orders.reload() }
     var approving by remember { mutableStateOf<PurchaseOrder?>(null) }
+    var receiving by remember { mutableStateOf<PurchaseOrder?>(null) }
     var generating by remember { mutableStateOf(false) }
     SectionTitle("Reposición sugerida")
     Load(suggestions, empty = { it.isEmpty() }) { rows ->
@@ -199,12 +200,15 @@ internal fun PurchasesSection(erp: ErpApi, access: ErpAccess, today: LocalDate) 
             rows.forEach { o ->
                 val approvable = o.status == "DRAFT" && access.can(ErpPermission.PUR_APPROVE) && o.createdBy != access.userId
                 GlassRow("N.º ${o.number} · ${suppliers.data?.firstOrNull { it.id == o.supplierId }?.name ?: ""}", "${day(o.date)} · ${money(o.total)}", trailing = {
-                    if (approvable) Button(onClick = { approving = o }) { Text("Aprobar") } else StatusChip(o.status)
+                    val receivable = o.status in setOf("APPROVED", "PARTIAL") && access.can(ErpPermission.PUR_RECEIVE) && o.lines.any { it.pending.toDouble() > 0 }
+                    if (approvable) Button(onClick = { approving = o }) { Text("Aprobar") }
+                    else Row2 { StatusChip(o.status); if (receivable) Button(onClick = { receiving = o }) { Text("Recibir") } }
                 })
             }
         }
     }
     approving?.let { o -> ConfirmDialog("Aprobar compra", "Orden N.º ${o.number} por ${money(o.total)}", "Aprobar", { approving = null }) { erp.approvePurchaseOrder(o.id).errorOrNull().also { if (it == null) orders.reload() } } }
+    receiving?.let { o -> ReceiveDialog(erp, o, today, { receiving = null }) { orders.reload(); suggestions.reload() } }
     if (generating) ConfirmDialog("Crear órdenes", "Se crea una orden en borrador por proveedor. Otra persona debe aprobarlas.", "Crear", { generating = false }) {
         erp.generateReplenishment(today.toString()).errorOrNull().also { if (it == null) { orders.reload(); suggestions.reload() } }
     }

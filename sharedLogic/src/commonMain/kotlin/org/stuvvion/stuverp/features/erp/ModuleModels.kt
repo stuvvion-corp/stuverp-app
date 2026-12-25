@@ -75,3 +75,13 @@ import kotlinx.serialization.Serializable
     val vatWithheld70: String, val vatWithheld100: String, val paymentMethods: List<String>, val air: List<AtsAirBody>, val retention: AtsRetentionBody? = null)
 @Serializable data class AtsBody(val ruc: String, val establishments: List<String>)
 @Serializable data class AtsFile(val fileName: String, val content: String, val purchases: Int, val saleLines: Int, val warnings: List<String> = emptyList())
+
+// ---- Recepción de compras ----------------------------------------------------------------------
+@Serializable data class LotBody(val code: String, val quantity: String, val expiry: String? = null)
+@Serializable data class ReceiveLineBody(val lineNo: Int, val quantity: String, val lots: List<LotBody> = emptyList())
+@Serializable data class ReceiveBody(val ref: String, val warehouseId: String, val date: String, val lines: List<ReceiveLineBody>)
+
+// ---- Empresa -----------------------------------------------------------------------------------
+@Serializable data class Company(val id: String, val code: String, val legalName: String, val taxId: String, val active: Boolean = true)
+@Serializable data class CompanyBody(val code: String, val legalName: String, val taxId: String, val countryCode: String = "EC", val currency: String = "USD")
+@Serializable data class SeedResult(val created: Int)

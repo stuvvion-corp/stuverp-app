@@ -48,6 +48,7 @@ private enum class Section(val title: String, vararg val anyOf: String) {
     Summary("Resumen", ErpPermission.GL_READ), Receivables("Cobrar", ErpPermission.AR_READ), Payables("Pagar", ErpPermission.PUR_READ),
     Inventory("Inventario", ErpPermission.INV_READ), Assets("Activos", ErpPermission.FA_READ), Budgets("Presupuestos", ErpPermission.BUD_READ),
     Bank("Bancos", ErpPermission.BANK_READ),
+    Company("Empresa", ErpPermission.ORG_READ),
     Crm("CRM", ErpPermission.AR_READ), Projects("Proyectos", ErpPermission.PRJ_READ), Maintenance("Mantenimiento", ErpPermission.MNT_READ),
     Quality("Calidad", ErpPermission.QA_READ), Logistics("Logística", ErpPermission.LOG_READ), Taxes("SRI", ErpPermission.GL_READ),
     Imports("Carga masiva", ErpPermission.AR_WRITE, ErpPermission.PUR_WRITE, ErpPermission.INV_WRITE),
@@ -90,6 +91,7 @@ fun FinanceScreen(container: AppContainer, access: ErpAccess) {
             Section.Assets -> AssetsSection(erp)
             Section.Budgets -> BudgetsSection(erp, today.month.number)
             Section.Bank -> BankSection(erp, today.toString())
+            Section.Company -> CompanySection(erp, access)
             Section.Crm -> CrmSection(erp, access, today)
             Section.Projects -> ProjectsSection(erp, access, today)
             Section.Maintenance -> MaintenanceSection(erp, access, today)
