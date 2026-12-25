@@ -65,6 +65,7 @@ class ErpApi(private val http: HttpClient) {
     suspend fun awardRequisition(id: String, body: AwardBody): ApiResult<Requisition> = http.callApi { postJson("$BASE/purchasing/requisitions/${id.seg()}/award", body) }
     suspend fun closeYear(year: Int): ApiResult<ClosingEntry> = http.callApi { post("$GL/years/$year/close") }
     suspend fun approvePurchaseOrder(id: String): ApiResult<PurchaseOrder> = http.callApi { post("$BASE/purchasing/orders/${id.seg()}/approve") }
+    suspend fun receivePurchaseOrder(id: String, body: ReceiveBody): ApiResult<Unit> = http.callApi { postJson("$BASE/purchasing/orders/${id.seg()}/receipts", body) }
     suspend fun cancelPurchaseOrder(id: String): ApiResult<PurchaseOrder> = http.callApi { post("$BASE/purchasing/orders/${id.seg()}/cancel") }
     suspend fun bills(openOnly: Boolean = false): ApiResult<List<SupplierBill>> = http.callApi { get("$BASE/purchasing/bills") { parameter("openOnly", openOnly) } }
     suspend fun registerBill(body: BillBody): ApiResult<SupplierBill> = http.callApi { postJson("$BASE/purchasing/bills", body) }
@@ -128,6 +129,11 @@ class ErpApi(private val http: HttpClient) {
     // ---- Bandeja de documentos SRI ----------------------------------------------------------------
     suspend fun documentInbox(): ApiResult<List<InboxEntry>> = http.callApi { get("$BASE/intake/inbox") }
     suspend fun processDocuments(body: InboxBody): ApiResult<List<InboxOutcome>> = http.callApi { postJson("$BASE/intake/inbox", body) }
+
+    // ---- Empresa y plan de cuentas -----------------------------------------------------------------
+    suspend fun companies(): ApiResult<List<Company>> = http.callApi { get("$BASE/org/entities") }
+    suspend fun createCompany(body: CompanyBody): ApiResult<Company> = http.callApi { postJson("$BASE/org/entities", body) }
+    suspend fun seedChart(): ApiResult<SeedResult> = http.callApi { post("$GL/accounts/seed") }
 
     // ---- CRM --------------------------------------------------------------------------------------
     suspend fun opportunities(): ApiResult<List<Opportunity>> = http.callApi { get("$BASE/crm/opportunities") }

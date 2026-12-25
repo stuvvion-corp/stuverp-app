@@ -120,7 +120,7 @@ private fun PurchaseAtsForm(erp: ErpApi, bill: SupplierBill, onDismiss: () -> Un
 }
 
 private enum class Import(val title: String, val columns: String) {
-    CUSTOMERS("Clientes", "tipo_id,identificacion,nombre"), SUPPLIERS("Proveedores", "ruc,nombre"),
+    CUSTOMERS("Clientes", "tipo_id,identificacion,nombre (tipo_id: 04 RUC, 05 cédula, 06 pasaporte)"), SUPPLIERS("Proveedores", "ruc,nombre"),
     ITEMS("Productos", "sku,nombre,unidad"), OPENING_STOCK("Saldos iniciales de bodega", "sku,bodega,cantidad,costo_unitario"),
 }
 
@@ -138,8 +138,8 @@ internal fun ImportSection(erp: ErpApi, today: LocalDate) {
     Picker("Qué cargar", Import.entries, type, { it.title }, { type = it ?: type; result = null; error = null })
     Text("Primera fila: ${type.columns}", style = MaterialTheme.typography.bodySmall)
     Field("Pega aquí el CSV", csv, { csv = it.take(2_000_000) }, 6)
-    if (type == Import.OPENING_STOCK) Field("Cuenta contrapartida (opcional)", account, { account = it.take(20) })
-    Button(enabled = csv.isNotBlank() && !busy, onClick = {
+    if (type == Import.OPENING_STOCK) Field("Cuenta de contrapartida (la define tu contador)", account, { account = it.take(20) })
+    Button(enabled = csv.isNotBlank() && !busy && (type != Import.OPENING_STOCK || account.isNotBlank()), onClick = {
         busy = true; error = null; result = null
         scope.launch {
             val stock = type == Import.OPENING_STOCK
