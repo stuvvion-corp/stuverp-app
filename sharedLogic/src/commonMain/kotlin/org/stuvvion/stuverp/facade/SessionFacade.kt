@@ -44,6 +44,9 @@ class SessionFacade internal constructor(internal val container: AppContainer) {
         }
     }
 
+    /** Entidad legal en la que se registra; null = consolidado (solo consulta). */
+    fun selectLegalEntity(id: String?) { container.legalEntity.id = id }
+
     fun signOut() { scope.launch { container.signOut() } }
 
     /** `done` receives null on success or a user-facing message. */

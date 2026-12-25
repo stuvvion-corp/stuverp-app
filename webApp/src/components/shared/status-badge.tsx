@@ -10,6 +10,9 @@ const TONE: Record<Tone, string> = {
     neutral: 'border-border text-foreground',
 };
 const MAP: Record<string, [string, Tone]> = {
+    QUOTE: ['Cotización', 'neutral'], CONFIRMED: ['Confirmado', 'warning'], PARTIAL: ['Parcial', 'warning'], DELIVERED: ['Entregado', 'success'],
+    PLANNED: ['Planificado', 'neutral'], RELEASED: ['Liberada', 'warning'], IN_PROGRESS: ['En proceso', 'warning'], DONE: ['Terminado', 'success'], DISPATCHED: ['En camino', 'warning'],
+    IMPORTED: ['Registrado', 'success'], ALREADY_IMPORTED: ['Ya registrado', 'muted'], DUPLICATE_FILE: ['Archivo repetido', 'muted'], NEEDS_REVIEW: ['Revisar', 'warning'],
     TERMINATED: ['Desvinculado', 'muted'], CALCULATED: ['Calculado', 'warning'],
     PRESENT: ['Presente', 'success'], LATE: ['Atraso', 'warning'], ABSENT: ['Ausente', 'danger'], INCOMPLETE: ['Incompleto', 'warning'],
     HOLIDAY: ['Feriado', 'neutral'], REST_DAY: ['Descanso', 'muted'], NO_SCHEDULE: ['Sin jornada', 'muted'], ON_LEAVE: ['Permiso', 'neutral'],

@@ -1,13 +1,17 @@
-import { Briefcase, CalendarCheck, CalendarDays, Home, Network, Users as UsersIcon, Wallet } from 'lucide-react';
+import { Boxes, Briefcase, CalendarCheck, CalendarDays, Home, Network, Users as UsersIcon, Wallet } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import AppLogo from '@/components/app-logo';
 import { NavMain, type NavItem } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
 import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
+import { useErp } from '@/hooks/use-erp';
 import { usePermissions } from '@/hooks/use-permissions';
+import { MODULES } from '@/pages/erp/modules';
 
 export function AppSidebar() {
     const p = usePermissions();
+    const erp = useErp();
+    const management: NavItem[] = MODULES.filter((m) => m.anyOf.some(erp.can)).map((m) => ({ title: m.title, to: `/erp/${m.id}`, icon: Boxes }));
     const me: NavItem[] = [
         { title: 'Inicio', to: '/', icon: Home },
         { title: 'Mis ausencias', to: '/me/leave', icon: CalendarDays },
@@ -35,6 +39,7 @@ export function AppSidebar() {
             <SidebarContent>
                 <NavMain label="Mi espacio" items={me} />
                 <NavMain label="Recursos humanos" items={hr} />
+                {management.length > 0 && <NavMain label="Gestión" items={management} />}
             </SidebarContent>
             <SidebarFooter><NavUser /></SidebarFooter>
         </Sidebar>
