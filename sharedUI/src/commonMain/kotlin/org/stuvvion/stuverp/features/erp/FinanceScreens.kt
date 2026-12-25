@@ -48,6 +48,9 @@ private enum class Section(val title: String, vararg val anyOf: String) {
     Summary("Resumen", ErpPermission.GL_READ), Receivables("Cobrar", ErpPermission.AR_READ), Payables("Pagar", ErpPermission.PUR_READ),
     Inventory("Inventario", ErpPermission.INV_READ), Assets("Activos", ErpPermission.FA_READ), Budgets("Presupuestos", ErpPermission.BUD_READ),
     Bank("Bancos", ErpPermission.BANK_READ),
+    Crm("CRM", ErpPermission.AR_READ), Projects("Proyectos", ErpPermission.PRJ_READ), Maintenance("Mantenimiento", ErpPermission.MNT_READ),
+    Quality("Calidad", ErpPermission.QA_READ), Logistics("Logística", ErpPermission.LOG_READ), Taxes("SRI", ErpPermission.GL_READ),
+    Imports("Carga masiva", ErpPermission.AR_WRITE, ErpPermission.PUR_WRITE, ErpPermission.INV_WRITE),
 }
 
 /** ¿La persona tiene algún permiso de lectura del ERP financiero? Decide si se muestra el módulo "Finanzas". */
@@ -87,6 +90,13 @@ fun FinanceScreen(container: AppContainer, access: ErpAccess) {
             Section.Assets -> AssetsSection(erp)
             Section.Budgets -> BudgetsSection(erp, today.month.number)
             Section.Bank -> BankSection(erp, today.toString())
+            Section.Crm -> CrmSection(erp, access, today)
+            Section.Projects -> ProjectsSection(erp, access, today)
+            Section.Maintenance -> MaintenanceSection(erp, access, today)
+            Section.Quality -> QualitySection(erp, access)
+            Section.Logistics -> LogisticsSection(erp, access, today)
+            Section.Taxes -> TaxSection(erp, access, today)
+            Section.Imports -> ImportSection(erp, today)
             null -> Text("Sin permisos para módulos financieros")
         } }
     }
@@ -166,6 +176,7 @@ private fun InventorySection(erp: ErpApi) {
     val valuation = rememberLoader(Unit) { erp.valuation() }
     val low = rememberLoader(Unit) { erp.lowStock() }
     Load(valuation) { v -> GlassCard(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp)) { InfoRow("Valor del inventario", money(v.totalValue)); InfoRow("Líneas de stock", v.lines.size.toString()) } } }
+    ExpiringLots(erp)
     SectionTitle("Bajo mínimo")
     Load(low, empty = { it.isEmpty() }) { rows ->
         GlassCard(Modifier.fillMaxWidth()) { rows.forEach { r -> GlassRow("${r.item.sku} · ${r.item.name}", "${r.warehouse.name} · Existencia ${r.quantity} de mínimo ${r.item.minStock}", trailing = { StatusChip("LOW", "Reponer") }) } }

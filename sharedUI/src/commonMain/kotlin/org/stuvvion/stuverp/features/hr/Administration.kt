@@ -26,6 +26,7 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
 import org.stuvvion.stuverp.di.AppContainer
 import org.stuvvion.stuverp.ui.ConfirmDialog
+import org.stuvvion.stuverp.ui.CopyableFile
 import org.stuvvion.stuverp.ui.FormDialog
 import org.stuvvion.stuverp.ui.GlassCard
 import org.stuvvion.stuverp.ui.GlassRow
@@ -232,14 +233,22 @@ fun PayrollScreen(container: AppContainer, perms: Perms) {
     var opened by remember { mutableStateOf<PayrollRun?>(null) }
     var calculating by remember { mutableStateOf(false) }
     var approving by remember { mutableStateOf<PayrollRun?>(null) }
+    var iess by remember { mutableStateOf(false) }
+    var iessFile by remember { mutableStateOf<IessBatchFile?>(null) }
 
     Screen("Nómina", "Roles de pago $year", actions = {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = { year-- }) { Text("‹ ${year - 1}") }
             OutlinedButton(onClick = { year++ }, enabled = year < now.year) { Text("${year + 1} ›") }
             if (perms.payrollWrite) Button(onClick = { calculating = true }) { Text("Calcular") }
+            OutlinedButton(onClick = { iess = true }) { Text("IESS") }
         }
     }) {
+        iessFile?.let { f ->
+            Text("${f.records} registros")
+            f.omitted.forEach { Text("${it.name}: ${it.reason}", style = MaterialTheme.typography.bodySmall) }
+            if (f.records > 0) CopyableFile(f.fileName, f.content)
+        }
         StateBox(runs.loading, runs.error, empty = runs.data?.isEmpty() == true, emptyText = "Sin roles en $year", onRetry = { runs.reload() }) {
             GlassCard(Modifier.fillMaxWidth()) {
                 runs.data.orEmpty().sortedByDescending { it.period }.forEach { r ->
@@ -264,6 +273,7 @@ fun PayrollScreen(container: AppContainer, perms: Perms) {
         }
     }
 
+    if (iess) IessBatchDialog(hr, now.toString().take(7), { iess = false }) { iessFile = it }
     if (calculating) {
         var period by remember { mutableStateOf(now.toString().take(7)) }
         FormDialog("Calcular rol", "Calcular", canSubmit = Regex("""\d{4}-\d{2}""").matches(period), onDismiss = { calculating = false }, submit = {
