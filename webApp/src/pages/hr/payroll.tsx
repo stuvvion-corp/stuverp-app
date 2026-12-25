@@ -8,6 +8,7 @@ import { QueryState } from '@/components/shared/query-state';
 import { StatusBadge } from '@/components/shared/status-badge';
 import { Actions, Muted } from '@/components/table/cells';
 import { DataTable } from '@/components/table/datatable';
+import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -16,6 +17,8 @@ import { usePermissions } from '@/hooks/use-permissions';
 import { api } from '@/lib/api';
 import { currentPeriod, money } from '@/lib/format';
 import type { PayrollLine, PayrollRun } from '@/lib/hr-types';
+import { ActionDialog } from '@/pages/erp/engine';
+import { iessBatch } from './iess';
 import { PayrollLineDetail } from '@/pages/me/payslips';
 
 /** Nómina: roles por año, cálculo (PAYROLL_WRITE), aprobación (PAYROLL_APPROVE) y detalle por colaborador. */
@@ -30,6 +33,8 @@ export default function Payroll() {
     const [calc, setCalc] = useState(false);
     const [period, setPeriod] = useState(currentPeriod());
     const [approving, setApproving] = useState<PayrollRun | null>(null);
+    const [iess, setIess] = useState(false);
+    const [notice, setNotice] = useState<string | null>(null);
 
     const runCols = useMemo<ColumnDef<PayrollRun>[]>(() => [
         { id: 'p', header: 'Período', cell: ({ row }) => <button className="font-medium hover:underline" onClick={() => setOpened(row.original)}>{row.original.period.slice(0, 7)}</button> },
@@ -57,8 +62,11 @@ export default function Payroll() {
                 actions={<>
                     <Button variant="outline" size="icon" aria-label="Año anterior" onClick={() => { setYear(year - 1); setOpened(null); }}><ChevronLeft /></Button>
                     <Button variant="outline" size="icon" aria-label="Año siguiente" disabled={year >= thisYear} onClick={() => { setYear(year + 1); setOpened(null); }}><ChevronRight /></Button>
+                    <Button variant="outline" onClick={() => setIess(true)}>Archivos IESS</Button>
                     {p.payrollWrite && <Button onClick={() => { setPeriod(currentPeriod()); setCalc(true); }}><Calculator />Calcular rol</Button>}
                 </>} />
+            {notice && <Alert className="whitespace-pre-line">{notice}</Alert>}
+            {iess && <ActionDialog act={iessBatch} row={{}} onClose={() => setIess(false)} onDone={setNotice} />}
             <QueryState loading={runs.loading} error={runs.error} onRetry={runs.reload}>
                 <DataTable columns={runCols} data={[...(runs.data ?? [])].sort((a, b) => b.period.localeCompare(a.period))} emptyState={`Sin roles en ${year}`} />
             </QueryState>

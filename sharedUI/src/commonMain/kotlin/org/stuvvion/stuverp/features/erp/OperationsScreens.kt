@@ -222,6 +222,7 @@ internal fun ProductionSection(erp: ErpApi, access: ErpAccess, today: LocalDate)
     var reporting by remember { mutableStateOf<ProductionOrder?>(null) }
     fun name(o: ProductionOrder) = "N.º ${o.number} · ${boms.data?.firstOrNull { it.id == o.bomId }?.name ?: ""}"
     val active = boms.data.orEmpty().filter { it.active }
+    if (writes && access.can(ErpPermission.INV_READ)) NewBomButton(erp) { boms.reload() }
     if (writes && active.isNotEmpty()) Button(onClick = { planning = true }) { Text("Planificar orden") }
     if (boms.data?.isEmpty() == true) Text("Aún no hay recetas registradas")
     Load(orders, empty = { it.isEmpty() }) { rows ->

@@ -2,12 +2,14 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Navigate } from 'react-router-dom';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { ErpContext, type ErpAccess, type LegalEntity } from '@/hooks/use-erp';
 import { AccessContext, usePermissions } from '@/hooks/use-permissions';
 import { useSession } from '@/hooks/use-session';
 import { t } from '@/i18n';
 import AppLayout from '@/layouts/app-layout';
 import { api, errorMessage } from '@/lib/api';
 import type { HrAccess } from '@/lib/hr-types';
+import { session } from '@/lib/session';
 
 export function Splash() {
     return <div className="flex min-h-screen items-center justify-center text-sm text-muted-foreground">{t('loading')}</div>;
@@ -20,6 +22,20 @@ export function RequireAuth() {
     const [error, setError] = useState<string | null>(null);
     const [attempt, setAttempt] = useState(0);
     const userId = snap?.status === 'SIGNED_IN' ? snap.userId : null;
+    const [erp, setErp] = useState<{ access: ErpAccess | null; entities: LegalEntity[] }>({ access: null, entities: [] });
+    const [entityId, setEntityId] = useState('');
+
+    useEffect(() => {
+        setErp({ access: null, entities: [] }); setEntityId(''); session.selectLegalEntity(null);
+        if (!userId) return;
+        let live = true;
+        // Sin rol ERP los módulos de gestión simplemente no aparecen.
+        api.get<ErpAccess>('/api/v1/erp/access/me')
+            .then((access) => { if (live) setErp((s) => ({ ...s, access })); }).catch(() => undefined);
+        api.get<LegalEntity[]>('/api/v1/org/entities/selectable')
+            .then((entities) => { if (live) setErp((s) => ({ ...s, entities })); }).catch(() => undefined);
+        return () => { live = false; };
+    }, [userId]);
 
     useEffect(() => {
         if (!userId) { setAccess(null); return; }
@@ -42,7 +58,12 @@ export function RequireAuth() {
         );
     }
     if (!access) return <Splash />;
-    return <AccessContext.Provider value={access}><AppLayout /></AccessContext.Provider>;
+    const erpValue = {
+        can: (p: string) => !!erp.access && (!!erp.access.owner || erp.access.permissions.includes(p)),
+        entities: erp.entities, entityId,
+        selectEntity: (id: string) => { session.selectLegalEntity(id || null); setEntityId(id); },
+    };
+    return <AccessContext.Provider value={access}><ErpContext.Provider value={erpValue}><AppLayout /></ErpContext.Provider></AccessContext.Provider>;
 }
 
 /** Oculta páginas según permisos (pista de UI; el backend responde 403 igualmente). */

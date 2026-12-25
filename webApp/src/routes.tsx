@@ -3,6 +3,7 @@ import { createBrowserRouter, Navigate } from 'react-router-dom';
 import { Gate, RequireAuth } from '@/components/route-guards';
 import type { usePermissions } from '@/hooks/use-permissions';
 import SettingsLayout from '@/layouts/settings/layout';
+import ErpModulePage from '@/pages/erp/module';
 import ForgotPassword from '@/pages/auth/forgot-password';
 import Login from '@/pages/auth/login';
 import ResetPassword from '@/pages/auth/reset-password';
@@ -34,6 +35,7 @@ export const router = createBrowserRouter(
                 { path: '/hr/employees', element: gated((p) => p.employees, <Employees />), handle: crumbs(['Colaboradores', '/hr/employees']) },
                 { path: '/hr/org', element: gated((p) => p.org, <Org />), handle: crumbs(['Estructura', '/hr/org']) },
                 { path: '/hr/payroll', element: gated((p) => p.payroll, <Payroll />), handle: crumbs(['Nómina', '/hr/payroll']) },
+                { path: '/erp/:module', element: <ErpModulePage />, handle: crumbs(['Gestión', '/']) },
                 {
                     path: '/settings', element: <SettingsLayout />, handle: crumbs(['Ajustes', '/settings/appearance']),
                     children: [

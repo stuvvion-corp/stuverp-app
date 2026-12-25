@@ -95,6 +95,12 @@ class HrApi(private val http: HttpClient) {
 
     suspend fun myPayslips(): ApiResult<List<Payslip>> = http.callApi { get("$BASE/payroll/me/payslips") }
 
+    suspend fun offboardingTypes(): ApiResult<List<ExitType>> = http.callApi { get("$BASE/offboarding/types") { parameter("includeInactive", true) } }
+
+    /** Archivo plano de novedades para la carga batch del IESS. [movement]: ENT, SAL, MSU, INS o PFM; [period] AAAA-MM. */
+    suspend fun iessBatch(movement: String, period: String, body: IessBatchBody): ApiResult<IessBatchFile> =
+        http.callApi { postJson("$BASE/payroll/iess/$movement?period=${period.seg()}", body) }
+
     private suspend inline fun <reified B> HttpClient.postJson(path: String, body: B) = post(path) {
         contentType(ContentType.Application.Json)
         if (body != null) setBody(body)

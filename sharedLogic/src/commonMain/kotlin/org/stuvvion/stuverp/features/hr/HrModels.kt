@@ -278,3 +278,11 @@ data class PayrollLine(
 
 @Serializable
 data class Payslip(val period: String, val runId: String, val line: PayrollLine)
+
+// ---- Archivos planos del IESS ------------------------------------------------------------------
+@Serializable data class ExitType(val id: String, val name: String)
+@Serializable data class IessEntryCodes(val workday: String, val insurance: String, val employerType: String, val relation: String, val paymentOrigin: String)
+@Serializable data class IessBatchBody(val ruc: String, val branch: String, val entry: IessEntryCodes? = null, val sectorCodes: Map<String, String> = emptyMap(),
+    val exitCauses: Map<String, String> = emptyMap(), val extraCause: String? = null)
+@Serializable data class IessOmission(val employeeId: String, val name: String, val reason: String)
+@Serializable data class IessBatchFile(val fileName: String, val records: Int, val content: String, val omitted: List<IessOmission> = emptyList())

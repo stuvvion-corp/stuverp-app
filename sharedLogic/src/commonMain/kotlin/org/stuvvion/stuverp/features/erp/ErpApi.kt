@@ -4,6 +4,8 @@ import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
 import io.ktor.client.request.post
+import io.ktor.client.request.put
+import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
@@ -126,6 +128,69 @@ class ErpApi(private val http: HttpClient) {
     // ---- Bandeja de documentos SRI ----------------------------------------------------------------
     suspend fun documentInbox(): ApiResult<List<InboxEntry>> = http.callApi { get("$BASE/intake/inbox") }
     suspend fun processDocuments(body: InboxBody): ApiResult<List<InboxOutcome>> = http.callApi { postJson("$BASE/intake/inbox", body) }
+
+    // ---- CRM --------------------------------------------------------------------------------------
+    suspend fun opportunities(): ApiResult<List<Opportunity>> = http.callApi { get("$BASE/crm/opportunities") }
+    suspend fun createOpportunity(body: OpportunityBody): ApiResult<Opportunity> = http.callApi { postJson("$BASE/crm/opportunities", body) }
+    suspend fun moveOpportunity(id: String, body: StageBody): ApiResult<Opportunity> = http.callApi { putJson("$BASE/crm/opportunities/${id.seg()}/stage", body) }
+    suspend fun activities(opportunityId: String): ApiResult<List<CrmActivity>> = http.callApi { get("$BASE/crm/opportunities/${opportunityId.seg()}/activities") }
+    suspend fun addActivity(opportunityId: String, body: ActivityBody): ApiResult<CrmActivity> = http.callApi { postJson("$BASE/crm/opportunities/${opportunityId.seg()}/activities", body) }
+    suspend fun completeActivity(id: String): ApiResult<Unit> = http.callApi { post("$BASE/crm/activities/${id.seg()}/done") }
+    suspend fun quoteOpportunity(id: String, body: CrmQuoteBody): ApiResult<SalesOrder> = http.callApi { postJson("$BASE/crm/opportunities/${id.seg()}/quote", body) }
+    suspend fun pipeline(): ApiResult<List<StageTotal>> = http.callApi { get("$BASE/crm/pipeline") }
+    suspend fun followUps(): ApiResult<List<FollowUp>> = http.callApi { get("$BASE/crm/follow-ups") }
+
+    // ---- Proyectos --------------------------------------------------------------------------------
+    suspend fun projects(): ApiResult<List<Project>> = http.callApi { get("$BASE/projects") }
+    suspend fun project(id: String): ApiResult<ProjectDetail> = http.callApi { get("$BASE/projects/${id.seg()}") }
+    suspend fun createProject(body: ProjectBody): ApiResult<Project> = http.callApi { postJson("$BASE/projects", body) }
+    suspend fun setProjectStatus(id: String, status: String): ApiResult<Project> = http.callApi { putJson("$BASE/projects/${id.seg()}/status", StatusBody(status)) }
+    suspend fun addTask(projectId: String, body: TaskBody): ApiResult<ProjectTask> = http.callApi { postJson("$BASE/projects/${projectId.seg()}/tasks", body) }
+    suspend fun setTaskStatus(taskId: String, status: String): ApiResult<Unit> = http.callApi { putJson("$BASE/projects/tasks/${taskId.seg()}/status", StatusBody(status)) }
+    suspend fun logTime(taskId: String, body: TimeBody): ApiResult<TimeEntry> = http.callApi { postJson("$BASE/projects/tasks/${taskId.seg()}/time", body) }
+
+    // ---- Mantenimiento ----------------------------------------------------------------------------
+    suspend fun equipment(): ApiResult<List<Equipment>> = http.callApi { get("$BASE/maintenance/equipment") }
+    suspend fun createEquipment(body: EquipmentBody): ApiResult<Equipment> = http.callApi { postJson("$BASE/maintenance/equipment", body) }
+    suspend fun addMaintenancePlan(equipmentId: String, body: MaintenancePlanBody): ApiResult<MaintenancePlan> = http.callApi { postJson("$BASE/maintenance/equipment/${equipmentId.seg()}/plans", body) }
+    suspend fun workOrders(): ApiResult<List<WorkOrder>> = http.callApi { get("$BASE/maintenance/work-orders") }
+    suspend fun reportFault(body: FaultBody): ApiResult<WorkOrder> = http.callApi { postJson("$BASE/maintenance/work-orders", body) }
+    suspend fun generateWorkOrders(until: String): ApiResult<List<WorkOrder>> = http.callApi { post("$BASE/maintenance/work-orders/generate") { parameter("until", until) } }
+    suspend fun completeWorkOrder(id: String, body: WorkDoneBody): ApiResult<WorkOrder> = http.callApi { postJson("$BASE/maintenance/work-orders/${id.seg()}/complete", body) }
+    suspend fun cancelWorkOrder(id: String): ApiResult<WorkOrder> = http.callApi { post("$BASE/maintenance/work-orders/${id.seg()}/cancel") }
+
+    // ---- Calidad ----------------------------------------------------------------------------------
+    suspend fun inspections(): ApiResult<List<Inspection>> = http.callApi { get("$BASE/quality/inspections") }
+    suspend fun inspect(body: InspectionBody): ApiResult<Inspection> = http.callApi { postJson("$BASE/quality/inspections", body) }
+    suspend fun nonConformities(): ApiResult<List<NonConformity>> = http.callApi { get("$BASE/quality/nonconformities") }
+    suspend fun closeNonConformity(id: String, body: CloseNonConformityBody): ApiResult<NonConformity> = http.callApi { postJson("$BASE/quality/nonconformities/${id.seg()}/close", body) }
+
+    // ---- Logística --------------------------------------------------------------------------------
+    suspend fun carriers(): ApiResult<List<Carrier>> = http.callApi { get("$BASE/logistics/carriers") }
+    suspend fun createCarrier(body: CarrierBody): ApiResult<Carrier> = http.callApi { postJson("$BASE/logistics/carriers", body) }
+    suspend fun pendingDeliveries(): ApiResult<List<PendingDelivery>> = http.callApi { get("$BASE/logistics/deliveries/pending") }
+    suspend fun shipments(): ApiResult<List<Shipment>> = http.callApi { get("$BASE/logistics/shipments") }
+    suspend fun planShipment(body: ShipmentBody): ApiResult<Shipment> = http.callApi { postJson("$BASE/logistics/shipments", body) }
+    suspend fun dispatchShipment(id: String, date: String): ApiResult<Shipment> = http.callApi { postJson("$BASE/logistics/shipments/${id.seg()}/dispatch", ShipmentDateBody(date)) }
+    suspend fun deliverShipment(id: String, body: ShipmentDeliveredBody): ApiResult<Shipment> = http.callApi { postJson("$BASE/logistics/shipments/${id.seg()}/deliver", body) }
+    suspend fun failShipment(id: String, reason: String): ApiResult<Shipment> = http.callApi { postJson("$BASE/logistics/shipments/${id.seg()}/fail", ShipmentFailedBody(reason)) }
+    suspend fun cancelShipment(id: String): ApiResult<Shipment> = http.callApi { post("$BASE/logistics/shipments/${id.seg()}/cancel") }
+
+    // ---- Lotes, recetas, carga masiva y SRI --------------------------------------------------------
+    suspend fun expiringLots(days: Int): ApiResult<List<LotBalance>> = http.callApi { get("$BASE/inventory/lots/expiring") { parameter("days", days) } }
+    suspend fun lotTrace(lotId: String): ApiResult<List<LotTrace>> = http.callApi { get("$BASE/inventory/lots/${lotId.seg()}/trace") }
+    suspend fun createBom(body: BomBody): ApiResult<Bom> = http.callApi { postJson("$BASE/manufacturing/boms", body) }
+    suspend fun bulkImport(type: String, body: BulkCsvBody): ApiResult<BulkResult> = http.callApi { postJson("$BASE/intake/bulk/${type.seg()}", body) }
+    suspend fun vatBoxes(year: Int, month: Int): ApiResult<VatBoxes> = http.callApi { get("$BASE/tax/vat-boxes/$year/$month") }
+    suspend fun savePurchaseAts(billId: String, billDate: String, body: PurchaseAtsBody): ApiResult<Unit> =
+        http.callApi { putJson("$BASE/tax/ats/purchases/${billId.seg()}", body) { parameter("billDate", billDate) } }
+    suspend fun generateAts(year: Int, month: Int, body: AtsBody): ApiResult<AtsFile> = http.callApi { postJson("$BASE/tax/ats/$year/$month", body) }
+
+    private suspend inline fun <reified B> HttpClient.putJson(path: String, body: B, crossinline extra: HttpRequestBuilder.() -> Unit = {}) = put(path) {
+        contentType(ContentType.Application.Json)
+        setBody(body)
+        extra()
+    }
 
     private suspend inline fun <reified B> HttpClient.postJson(path: String, body: B) = post(path) {
         contentType(ContentType.Application.Json)
