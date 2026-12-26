@@ -1,5 +1,6 @@
 package org.stuvvion.stuverp.navigation
 
+import androidx.compose.runtime.produceState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -66,10 +67,11 @@ fun AppNavigation(user: SessionUser, container: AppContainer, appearance: String
     }
     var route by remember { mutableStateOf<Route?>(Route.Home) } // null = pantalla "Más"
 
+    val team by produceState<String?>(null, user.username) { value = container.organizationName() }
     AdaptiveShell(
         items = Route.entries.filter { allowed(it) }.map { NavItem(it.name, it.title, it.icon) },
         primary = PRIMARY, current = route?.name, onSelect = { route = it?.let(Route::valueOf) }, onBack = null,
-        username = user.username, onSignOut = onSignOut,
+        username = user.username, team = team ?: "STUVVION", onSignOut = onSignOut,
     ) {
         when (route) {
             null -> Unit

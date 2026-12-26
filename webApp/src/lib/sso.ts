@@ -42,6 +42,16 @@ async function shareSession(): Promise<void> {
   if (res?.ok) sessionStorage.setItem(SHARED_KEY, '1');
 }
 
+/** Nombre de la organización de la cuenta (selector de equipos); null si Management no responde. */
+export async function organizationName(): Promise<string | null> {
+  if (!BASE) return null;
+  let access: string | undefined;
+  try { access = JSON.parse(sessionStorage.getItem(TOKENS_KEY) ?? 'null')?.accessToken; } catch { return null; }
+  if (!access) return null;
+  const res = await fetch(`${BASE}/api/v1/tenant/me`, { headers: { Authorization: `Bearer ${access}` } }).catch(() => null);
+  return res?.ok ? ((await res.json()) as { organizationName?: string }).organizationName ?? null : null;
+}
+
 /** Boot: restore from the cookie if this tab has nothing, then start the session. Returns the cleanup. */
 export function startWithSharedSession(): () => void {
   void restoreSharedSession().finally(startSession);

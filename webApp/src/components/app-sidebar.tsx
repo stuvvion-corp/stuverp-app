@@ -1,9 +1,8 @@
 import { Boxes, Briefcase, CalendarCheck, CalendarDays, Home, Network, Users as UsersIcon, Wallet } from 'lucide-react';
-import { Link } from 'react-router-dom';
-import AppLogo from '@/components/app-logo';
 import { NavMain, type NavItem } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
-import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
+import { TeamSwitcher } from '@/components/team-switcher';
+import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader } from '@/components/ui/sidebar';
 import { useErp } from '@/hooks/use-erp';
 import { usePermissions } from '@/hooks/use-permissions';
 import { MODULES } from '@/pages/erp/modules';
@@ -26,15 +25,7 @@ export function AppSidebar() {
     return (
         <Sidebar collapsible="icon" variant="sidebar">
             <SidebarHeader>
-                <SidebarMenu>
-                    <SidebarMenuItem>
-                        <SidebarMenuButton size="lg" asChild>
-                            <Link to="/">
-                                <AppLogo />
-                            </Link>
-                        </SidebarMenuButton>
-                    </SidebarMenuItem>
-                </SidebarMenu>
+                <TeamSwitcher />
             </SidebarHeader>
             <SidebarContent>
                 <NavMain label="Mi espacio" items={me} />

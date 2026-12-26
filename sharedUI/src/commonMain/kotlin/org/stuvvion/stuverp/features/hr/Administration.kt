@@ -1,5 +1,7 @@
 package org.stuvvion.stuverp.features.hr
 
+import org.stuvvion.stuverp.ui.wideDialog
+import org.stuvvion.stuverp.ui.WideDialogProperties
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -99,7 +101,7 @@ private fun EmployeeDialog(container: AppContainer, perms: Perms, e: Employee, p
         }
         return
     }
-    AlertDialog(
+    AlertDialog(modifier = Modifier.wideDialog(), properties = WideDialogProperties, 
         onDismissRequest = onDismiss,
         title = { Text(e.fullName) },
         text = {
