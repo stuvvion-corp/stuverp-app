@@ -1,5 +1,9 @@
 package org.stuvvion.stuverp.di
 
+import org.stuvvion.stuverp.core.http.ApiResult
+import org.stuvvion.stuverp.core.http.callApi
+import io.ktor.client.request.get
+import kotlinx.serialization.Serializable
 import io.ktor.client.HttpClient
 import org.stuvvion.stuverp.core.auth.AuthApi
 import org.stuvvion.stuverp.core.auth.SessionManager
@@ -46,6 +50,13 @@ class AppContainer(
         legalEntity.id = null
     }
 
+    /** Nombre de la organización para el selector de equipos; null si Management no responde. */
+    suspend fun organizationName(): String? =
+        (apiClient.callApi<TeamProfile> { get("${config.authBaseUrl}/api/v1/tenant/me") } as? ApiResult.Success)?.value?.organizationName
+
     /** Facade without advanced Kotlin types for SwiftUI and React. */
     val facade: SessionFacade by lazy { SessionFacade(this) }
 }
+
+@Serializable
+private class TeamProfile(val organizationName: String? = null)
