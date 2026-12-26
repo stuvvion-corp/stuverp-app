@@ -85,3 +85,11 @@ import kotlinx.serialization.Serializable
 @Serializable data class Company(val id: String, val code: String, val legalName: String, val taxId: String, val active: Boolean = true)
 @Serializable data class CompanyBody(val code: String, val legalName: String, val taxId: String, val countryCode: String = "EC", val currency: String = "USD")
 @Serializable data class SeedResult(val created: Int)
+@Serializable data class TaxpayerEstablishment(val code: String, val name: String? = null, val address: String? = null, val active: Boolean = true)
+@Serializable data class Taxpayer(val ruc: String, val legalName: String, val status: String? = null, val taxpayerType: String? = null, val regime: String? = null,
+    val category: String? = null, val activity: String? = null, val establishments: List<TaxpayerEstablishment> = emptyList())
+@Serializable data class Obligation(val name: String, val frequency: String, val detail: String)
+@Serializable data class SetupProposal(val suggestedCode: String, val obligations: List<Obligation> = emptyList(), val warnings: List<String> = emptyList())
+@Serializable data class RucPreview(val ruc: String, val taxpayer: Taxpayer? = null, val proposal: SetupProposal? = null, val alreadyRegistered: Boolean = false, val message: String? = null)
+@Serializable data class BranchBody(val code: String, val name: String)
+@Serializable data class Branch(val id: String, val code: String, val name: String)

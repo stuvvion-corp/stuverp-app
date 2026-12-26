@@ -133,6 +133,8 @@ class ErpApi(private val http: HttpClient) {
     // ---- Empresa y plan de cuentas -----------------------------------------------------------------
     suspend fun companies(): ApiResult<List<Company>> = http.callApi { get("$BASE/org/entities") }
     suspend fun createCompany(body: CompanyBody): ApiResult<Company> = http.callApi { postJson("$BASE/org/entities", body) }
+    suspend fun rucPreview(ruc: String): ApiResult<RucPreview> = http.callApi { get("$BASE/org/company-setup/ruc/${ruc.seg()}") }
+    suspend fun createBranch(companyId: String, body: BranchBody): ApiResult<Branch> = http.callApi { postJson("$BASE/org/entities/${companyId.seg()}/branches", body) }
     suspend fun seedChart(): ApiResult<SeedResult> = http.callApi { post("$GL/accounts/seed") }
 
     // ---- CRM --------------------------------------------------------------------------------------
